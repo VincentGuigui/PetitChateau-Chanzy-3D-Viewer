@@ -9,7 +9,7 @@ const FMT=[['A3',420,297],['A2',594,420],['A1',841,594]],ECH=[100,200];
 const num=(n,s)=>(s&&n>0?'+':'')+n.toFixed(2).replace('.',',').replace('-0,00','0,00');
 const r2=n=>Math.round(n*100)/100;
 
-export function cotes({rim,F,st,commit,say,give,bake,uid}){
+export function cotes({rim,F,st,commit,say,give,bake,uid,ro}){
   let open=false,fid='chanzy',V=null,S=null,tool=false,pend=null,hov=null,drag=null;
   const c=$('c4'),svg=$('s4'),box=$('p4');
 
@@ -71,7 +71,7 @@ export function cotes({rim,F,st,commit,say,give,bake,uid}){
     if(U.length>2)for(let i=1;i<U.length;i++)hd(Y(lo)+8,U[i-1],U[i],(sur(U[i])&&sur(U[i-1])?'':'~')+num(U[i]-U[i-1]));
     hd(Y(lo)+(U.length>2?15:8),0,f.w,num(f.w));
     // zones en relief et cotes libres
-    for(const z of st().relief||[])if(z.f===fid&&z.d)for(const[a,b]of rim(z))p.line(X(a[0]),Y(a[1]),X(b[0]),Y(b[1]),.25,INK);
+    for(const z of st().relief||[])if(z.f===fid&&(z.d||z.t))for(const[a,b]of rim(z))p.line(X(a[0]),Y(a[1]),X(b[0]),Y(b[1]),.25,INK);
     for(const d of[...D.dims,...(L.tmp?[L.tmp]:[])])free(p,L,d);
     // cartouche
     const y=L.h-24;p.line(5,y,L.w-5,y,.35,INK);p.line(L.w-92,y,L.w-92,L.h-5,.2,INK);
@@ -96,7 +96,7 @@ export function cotes({rim,F,st,commit,say,give,bake,uid}){
   const scr=(u,z)=>[S.L.X(u)*V.z+V.x,S.L.Y(z)*V.z+V.y];
   const mod=e=>{const r=box.getBoundingClientRect(),L=S.L;return[((e.clientX-r.left-V.x)/V.z-L.x)/L.k,L.g.low-((e.clientY-r.top-V.y)/V.z-L.y)/L.k]};
   function handles(){svg.replaceChildren();const D=get(fid),L=S.L,add=(k,p,s)=>{const g=document.createElementNS(NS,'g');g.setAttribute('class','h');g.dataset.c=k;g.setAttribute('transform',`translate(${p})`);g.innerHTML='<circle r="15" fill="transparent"/>'+(s?'<rect x="-4.500" y="-4.500" width="9" height="9" fill="#ff5a36" stroke="#fff" stroke-width="2"/>':'<circle r="6" fill="#fff" stroke="#ff5a36" stroke-width="3"/>');svg.append(g)};
-    if(tool)return;D.levels.forEach((l,i)=>add('L'+i,scr(L.f.w+3/L.k,l.z),1));D.us.forEach((u,i)=>{const p=scr(u,L.g.low);p[1]+=2*V.z;add('U'+i,p,1)});
+    if(tool||ro())return;D.levels.forEach((l,i)=>add('L'+i,scr(L.f.w+3/L.k,l.z),1));D.us.forEach((u,i)=>{const p=scr(u,L.g.low);p[1]+=2*V.z;add('U'+i,p,1)});
     D.dims.forEach((d,i)=>{const h=horiz(d);add('A'+i,scr(...d.a));add('B'+i,h?scr(d.b[0],d.a[1]):scr(d.a[0],d.b[1]))})}
   /* Accroche sur niveaux, égouts, repères et bords */
   function snap([u,z]){const D=get(fid),g=geom(fid),n=(v,l)=>l.find(x=>Math.abs(x-v)<6/(V.z*S.L.k))??r2(v);return[n(u,[0,F[fid].w,...D.us]),n(z,[g.low,...g.tops,...D.levels.map(l=>l.z)])]}
@@ -120,7 +120,7 @@ export function cotes({rim,F,st,commit,say,give,bake,uid}){
     const d={id:uid(),a:pend,b:p};pend=hov=null;if(val(d)<.05){tip();return refresh(true)}if(horiz(d))d.b=[p[0],d.a[1]];else d.b=[d.a[0],p[1]];edit(D=>D.dims.push(d));commit();setTool(false);form()});
   function zoom(k,m){const z=Math.max(.4,Math.min(60,V.z*k));k=z/V.z;V.x=m[0]-(m[0]-V.x)*k;V.y=m[1]-(m[1]-V.y)*k;V.z=z}
   box.addEventListener('wheel',e=>{e.preventDefault();if(!V)return;const r=box.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0015),[e.clientX-r.left,e.clientY-r.top]);show()},{passive:false});
-  const tip=()=>$('tip4').textContent=tool?(pend?'Cliquez le second point. Échap : annuler':'Cliquez le premier point à mesurer'):'Carrés : ajuster niveaux et repères · glisser : déplacer · molette : zoom';
+  const tip=()=>$('tip4').textContent=ro()?'Glisser : déplacer · molette : zoom':tool?(pend?'Cliquez le second point. Échap : annuler':'Cliquez le premier point à mesurer'):'Carrés : ajuster niveaux et repères · glisser : déplacer · molette : zoom';
   function setTool(v){tool=v;pend=hov=null;$('k-add').setAttribute('aria-pressed',v);c.style.cursor=v?'crosshair':'grab';tip();refresh(true)}
   addEventListener('keydown',e=>{if(open&&e.key==='Escape'&&tool)setTool(false)});
 
@@ -159,5 +159,5 @@ export function cotes({rim,F,st,commit,say,give,bake,uid}){
     const x=p;w('xref\n0 8\n0000000000 65535 f \n'+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer<</Size 8/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);return new Blob(out,{type:'application/pdf'})}
   tip();new ResizeObserver(()=>{if(open){V=null;show()}}).observe(box);
   return{face,refresh,form,get open(){return open},pdf:()=>{const L=layout();L.img=image(L);return new Promise(r=>L.img.toBlob(async b=>r(pdf(L,new Uint8Array(await b.arrayBuffer()))),'image/jpeg',.92))},
-    toggle(v,id){open=v;box.hidden=!v;document.querySelector('aside').classList.toggle('cot',v);if(v)face(NOM[id]?id:fid);else if(tool)setTool(false)}}
+    toggle(v,id){open=v;tip();box.hidden=!v;document.querySelector('aside').classList.toggle('cot',v);if(v)face(NOM[id]?id:fid);else if(tool)setTool(false)}}
 }

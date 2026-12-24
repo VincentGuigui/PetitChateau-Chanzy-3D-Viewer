@@ -1,6 +1,6 @@
 # Façades texturées 3D
 
-Éditeur 3D d'un immeuble : un modèle LiDAR habillé de photos redressées, avec élévations cotées et exports. Tout le calcul se fait dans le navigateur. Aucun appel à une IA, aucune clé d'API.
+Éditeur 3D d'un immeuble : un modèle LiDAR habillé de photos redressées, avec élévations cotées et exports. Le calcul se fait dans le navigateur ; un petit backend PHP enregistre l'état et les photos importées. Aucun appel à une IA, aucune clé d'API.
 
 ## Fichiers
 
@@ -10,13 +10,27 @@
 | `app.js` | Scène 3D, textures, poignées, découpes, sauvegarde, imports et exports |
 | `warp.js` | Homographies, redressement des photos, masque du ciel, lecture et écriture ZIP |
 | `cotes.js` | Élévations cotées, export PDF et PNG |
-| `db/data.json` | Géométrie du bâtiment, liste des photos de départ, textures de départ, fichiers supprimés (`retired`) |
-| `photos/` | Photos de départ encore utilisées (4 sur 14 à l'origine) |
+| `api.php` | Connexion, état enregistré, envoi des photos |
+| `config.php` | E-mail de l'administrateur, adresse du site, expéditeur des courriels |
+| `private/` | Sessions et liens de connexion, non accessibles par le web |
+| `db/default.json` | Géométrie du bâtiment, liste des photos de départ, textures de départ, fichiers supprimés (`retired`) |
+| `photos/` | Photos de départ et photos importées |
 
-## Fonctions
+## Accès
+
+| | Visiteur | Administrateur |
+|---|---|---|
+| Vue 3D, export PNG de la vue | oui | oui |
+| Élévation cotée, export PDF et PNG | oui | oui |
+| Édition, enregistrement, import, export GLB et ZIP | non | oui |
+
+L'icône personne, en haut à droite, demande l'e-mail de l'administrateur. Si c'est celui de `config.php`, un lien de connexion est envoyé : valable 15 minutes, une seule fois, un envoi par minute au plus. La session dure 30 jours.
+
+## Fonctions (administrateur)
 
 - **3D** : navigation, sélection, déplacement, taille, rotation et perspective des textures
 - **Découper, Pousser / tirer** : décaler une partie de mur
+- **Incliner** : pencher une zone découpée autour d'un de ses 4 bords (charnière)
 - **3D/Texture** : choisir la zone de la photo à redresser
 - **Élévation cotée** : planche à l'échelle, niveaux, cotes libres, PDF
 - **Exports** : GLB texturé, texture en PNG, projet complet en ZIP (réimportable)
@@ -30,36 +44,49 @@
 
 ## Données enregistrées
 
-La base contient un seul document, `etats/courant` :
+« Enregistrer » écrit `db/saved.json`, que tous les visiteurs lisent :
 
 - `t` : date d'enregistrement, en millisecondes
 - `json` : état complet, sous forme de texte JSON
+
+Tant que ce fichier n'existe pas, les textures de départ de `db/default.json` sont affichées.
 
 Contenu de l'état :
 
 | Clé | Contenu |
 |---|---|
 | `decals` | Textures, du fond vers l'avant : `src` (4 coins dans la photo, en pixels), `dst` (4 coins sur la façade, en mètres), façade, photo, rendu |
-| `photos` | Photos importées : `id`, `name`, `asset` (identifiant du fichier) |
-| `relief` | Zones découpées et leur décalage |
+| `photos` | Photos importées : `id`, `name`, `asset` (nom du fichier dans `photos/`) |
+| `relief` | Zones découpées : décalage `d` (m), inclinaison `t` (degrés) et charnière `h` (`b`, `t`, `l`, `r`) |
 | `cotes`, `coteOpt` | Niveaux, repères, cotes libres et cartouche |
 | `names` | Noms donnés aux photos de départ |
 
-Un brouillon est aussi gardé dans le navigateur (`localStorage`, clé `facades3d-v1`). Le plus récent des deux est rechargé à l'ouverture.
+Un brouillon de l'administrateur est aussi gardé dans son navigateur (`localStorage`, clé `facades3d-v1`). Le plus récent des deux est rechargé à l'ouverture.
 
 ## Dépendances
 
-- Services claude.ai : `db` (enregistrement), `assets` (photos importées), `downloads` (téléchargements)
+- PHP 8.0 ou plus récent, avec la fonction `mail()` active
 - Three.js 0.170.0, depuis jsDelivr
 - Police Archivo, depuis Google Fonts
 
-## Utilisation hors de claude.ai
+## Mise en ligne
 
-1. Exporter le projet en ZIP.
-2. Servir ce dossier avec un serveur web, par exemple `python3 -m http.server`. Ouvrir `index.html` directement ne fonctionne pas.
-3. Importer le ZIP.
+Adresse prévue : <https://app.guigui.fr/PetitChateau-Chanzy-3D-Viewer/>
 
-Limite connue : l'enregistrement passe alors par `localStorage`, environ 5 Mo. C'est insuffisant avec beaucoup de photos importées.
+1. Copier le dossier sur l'hébergement, sans `.git` ni les archives ZIP.
+2. Rendre `db/`, `private/` et `photos/` inscriptibles par PHP.
+3. Vérifier que `private/liens.php` et `private/sessions/` ne sont pas accessibles par le web. Les `.htaccess` fournis supposent un serveur Apache.
+4. Se connecter, puis « Importer un projet » pour reprendre un ZIP existant et « Enregistrer ».
+
+Une nouvelle copie des fichiers ne doit pas écraser `db/saved.json` ni supprimer les photos importées dans `photos/`.
+
+## Test en local
+
+```powershell
+$env:APP_BASE_URL='http://127.0.0.1:8765/'; $env:APP_MAIL_LOG="$env:TEMP\mail.txt"; php -S 127.0.0.1:8765
+```
+
+L'icône personne bascule alors directement entre visiteur et administrateur, sans lien ni e-mail. Cette bascule n'existe que sur le serveur de test de PHP, ouvert depuis le poste lui-même. Pour essayer aussi l'envoi du lien, il est écrit dans `mail.txt` au lieu d'être envoyé. Ce serveur ignore les `.htaccess` : il ne sert qu'aux tests.
 
 ## Précautions
 
