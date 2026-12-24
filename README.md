@@ -29,7 +29,7 @@ L'icône personne, en haut à droite, demande l'e-mail de l'administrateur. Si c
 ## Fonctions (administrateur)
 
 - **3D** : navigation, sélection, déplacement, taille, rotation et perspective des textures
-- **Découper, Pousser / tirer** : décaler une partie de mur
+- **Face, Pousser / tirer** : choisir une face ou tracer une zone, puis la décaler
 - **Incliner** : pencher une zone découpée autour d'un de ses 4 bords (charnière)
 - **3D/Texture** : choisir la zone de la photo à redresser
 - **Élévation cotée** : planche à l'échelle, niveaux, cotes libres, PDF
