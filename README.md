@@ -29,16 +29,21 @@ L'icône personne, en haut à droite, demande l'e-mail de l'administrateur. Si c
 ## Fonctions (administrateur)
 
 - **3D** : navigation, sélection, déplacement, taille, rotation et perspective des textures
-- **Face, Pousser / tirer** : choisir une face ou tracer une zone, puis la décaler
-- **Incliner** : pencher une zone découpée autour d'un de ses 4 bords (charnière)
+- **Face** : sélectionner une face ou tracer un rectangle, puis l'ajuster avec les poignées de coins et d'arêtes ; **Tout sélectionner** (Ctrl + A) prend toutes les faces, **Tout désélectionner** (Ctrl + D) vide la sélection sans rien supprimer
+  - **Pousser / tirer** : décaler la face choisie
+  - **Incliner** : pencher une zone découpée autour d'un de ses 4 bords (charnière) et régler sa longueur
+  - **Appliquer** (Pousser / tirer, Incliner et Sommets) : inscrire la forme obtenue dans la façade ; le décalage, l'angle et les sommets repartent de 0
+- **Sommets** : glisser les coins d'une zone découpée, qui restent dans le plan de la face ; Maj + glisser choisit plusieurs sommets au cadre (Ctrl + Maj pour ajouter), sur la face choisie ou, sans face choisie, sur toutes celles qui sont visibles, qui se déplacent ensemble ; Ctrl + A choisit tous les sommets, Ctrl + D aucun ; Suppr les supprime, Ctrl + clic sur une arête en ajoute un ; Ctrl + Maj + clic montre aussi les sommets d'une autre face ; **Aplatir** aligne les sommets choisis sur leur plan le plus face à la caméra, à la profondeur que partagent le plus d'entre eux, ou sans sommet choisi toute la face sur le plan de sa plus grande surface
+- **Simplifier** (outil Face) : enlever les zones sans effet et réunir celles qui se superposent ou se touchent sur un même plan, sans changer la forme (à 1 cm près) ; toute la maquette, ou seulement les faces choisies
+- **Fusionner** : réunir en une seule les faces choisies avec Ctrl + clic, ou les zones que la face recouvre
 - **3D/Texture** : choisir la zone de la photo à redresser
-- **Élévation cotée** : planche à l'échelle, niveaux, cotes libres, PDF
+- **Élévation cotée** : planche à l'échelle du modèle transformé vu de face (zones décalées, inclinées, étirées), niveaux, cotes libres, PDF
 - **Exports** : GLB texturé, texture en PNG, projet complet en ZIP (réimportable)
 
 ## Repères
 
 - Coordonnées du modèle en mètres : X est, Y nord, Z haut. L'origine est à lon 2.40322171, lat 48.82697184, altitude 50,43 m NGF.
-- Sur une façade, `u` est la distance depuis la gauche et `v` la hauteur, en mètres.
+- Sur une façade, `u` est la distance depuis la gauche et `v` la hauteur, en mètres. Les textures se placent sur la forme finale vue de face ; les zones découpées, sur le mur d'origine.
 - Pour la toiture : `u = X + 36`, `v = Y + 17`.
 - Façades : `chanzy`, `angle`, `chateau`, `valmy`, `cour`, `toit`.
 
@@ -57,7 +62,8 @@ Contenu de l'état :
 |---|---|
 | `decals` | Textures, du fond vers l'avant : `src` (4 coins dans la photo, en pixels), `dst` (4 coins sur la façade, en mètres), façade, photo, rendu |
 | `photos` | Photos importées : `id`, `name`, `asset` (nom du fichier dans `photos/`) |
-| `relief` | Zones découpées : décalage `d` (m), inclinaison `t` (degrés) et charnière `h` (`b`, `t`, `l`, `r`) |
+| `relief` | Zones découpées : décalage `d` (m), inclinaison `t` (degrés), charnière `h` (`b`, `t`, `l`, `r`), étirement `k` (longueur penchée / longueur d'origine) et sommets déplacés `m` (`{ clé : [du, dv] }`, plus `dn` selon la normale une fois aplatis, en mètres), ajoutés `x` (`[arête, position]`, clés `x0`, `x1`…) et supprimés `r` (clés), plan d'aplatissement `p` (normale et distance), zone `i` qui l'a absorbée, `b` = 1 si la forme a été appliquée |
+| `geo` | Forme appliquée d'une façade, à la place de celle de `default.json` : polygones de sommets (format décrit dans `app.js`, fonction `tris`) |
 | `cotes`, `coteOpt` | Niveaux, repères, cotes libres et cartouche |
 | `names` | Noms donnés aux photos de départ |
 
