@@ -39,6 +39,7 @@ L'icône personne, en haut à droite, demande l'e-mail de l'administrateur. Si c
 - **Simplifier** (outil Face) : enlever les zones sans effet et réunir celles qui se superposent ou se touchent sur un même plan, sans changer la forme (à 1 cm près) ; toute la maquette, ou seulement les faces choisies
 - **Grouper / Dégrouper** (outil Face) : choisir et modifier d'un bloc les faces choisies avec Ctrl + clic, sans changer leur découpage, puis les rendre de nouveau indépendantes. Maj + clic choisit une seule face dans un groupe
 - **Fusionner** : grouper les faces choisies et refaire la façade avec le moins de faces et de sommets possible. La forme (à 1 cm près) et les textures sont conservées : seules les faces d'un même plan se réunissent
+- **Texture d'un flanc** (après « Appliquer ») : en mode Texture, cliquer le flanc puis « Ajouter une texture », ou déposer une photo dessus. La photo couvre le flanc, se règle comme les autres et le suit s'il est poussé, incliné ou coupé. La liste « Façade » permet aussi d'y envoyer une texture existante. Sans texture, ou là où elle ne couvre pas, le flanc montre le bord étiré du mur
 - **3D/Texture** : choisir la zone de la photo à redresser
 - **Élévation cotée** : planche à l'échelle du modèle transformé vu de face (zones décalées, inclinées, étirées), niveaux, cotes libres, PDF
 - **Exports** : GLB texturé, texture en PNG, projet complet en ZIP (réimportable)
@@ -48,7 +49,7 @@ L'icône personne, en haut à droite, demande l'e-mail de l'administrateur. Si c
 - Coordonnées du modèle en mètres : X est, Y nord, Z haut. L'origine est à lon 2.40322171, lat 48.82697184, altitude 50,43 m NGF.
 - Sur une façade, `u` est la distance depuis la gauche et `v` la hauteur, en mètres. Les textures se placent sur la forme finale vue de face ; les zones découpées, sur le mur d'origine.
 - Pour la toiture : `u = X + 36`, `v = Y + 17`.
-- Flancs : chacun a son repère à plat, rangé à droite du mur : le flanc n° `i` commence à `u = 1000 + 200 i`. Leurs mesures affichées partent de 0.
+- Flancs : chacun a son repère à plat, rangé à droite du mur : le flanc n° `i` commence à `u = 1000 + 200 i`. Leurs mesures affichées partent de 0. Une texture dont le centre (`dst`) est dans la bande d'un flanc habille ce flanc.
 - Façades : `chanzy`, `angle`, `chateau`, `valmy`, `cour`, `toit`.
 
 ## Données enregistrées
@@ -64,7 +65,7 @@ Contenu de l'état :
 
 | Clé | Contenu |
 |---|---|
-| `decals` | Textures, du fond vers l'avant : `src` (4 coins dans la photo, en pixels), `dst` (4 coins sur la façade, en mètres), façade, photo, rendu |
+| `decals` | Textures, du fond vers l'avant : `src` (4 coins dans la photo, en pixels), `dst` (4 coins sur la façade ou sur un flanc, voir Repères, en mètres), façade, photo, rendu |
 | `photos` | Photos importées : `id`, `name`, `asset` (nom du fichier dans `photos/`) |
 | `relief` | Zones découpées : décalage `d` (m), inclinaison `t` (degrés), charnière `h` (`b`, `t`, `l`, `r`), étirement `k` (longueur penchée / longueur d'origine) et sommets déplacés `m` (`{ clé : [du, dv] }`, plus `dn` selon la normale une fois aplatis, en mètres), ajoutés `x` (`[arête, position]`, clés `x0`, `x1`…) et supprimés `r` (clés), plan d'aplatissement `p` (normale et distance), zone `i` qui l'a absorbée, `b` = 1 si la forme a été appliquée, groupe `gr` = 1 et `g` (identifiant commun aux zones liées), `P` contour en polygones, `e` = 1 si le mur n'est coupé que le long de ce contour |
 | `geo` | Forme appliquée d'une façade, à la place de celle de `default.json` : polygones de sommets (format décrit dans `app.js`, fonction `tris`) |
@@ -115,5 +116,4 @@ L'icône personne bascule alors directement entre visiteur et administrateur, sa
 ## Précautions
 
 - Une partie des photos vient de Google Maps, dont les conditions restreignent la réutilisation. Les remplacer par des photos personnelles avant tout dépôt officiel.
-- Un flanc garde la texture du bord du mur qu'il prolonge : une photo ne peut pas lui être attribuée séparément.
 - Les hauteurs d'étage marquées « ~ » sont estimées sur photo, à vérifier sur place.
