@@ -15,6 +15,7 @@
 | `private/` | Sessions et liens de connexion, non accessibles par le web |
 | `db/default.json` | Géométrie du bâtiment, liste des photos de départ, textures de départ, fichiers supprimés (`retired`) |
 | `photos/` | Photos de départ et photos importées |
+| `.github/` | Déploiement et récupération des données par FTP |
 
 ## Accès
 
@@ -81,6 +82,20 @@ Un brouillon de l'administrateur est aussi gardé dans son navigateur (`localSto
 ## Mise en ligne
 
 Adresse prévue : <https://app.guigui.fr/PetitChateau-Chanzy-3D-Viewer/>
+
+### Automatique (GitHub Actions)
+
+| Workflow | Déclenchement | Effet |
+|---|---|---|
+| **Déploiement** | chaque commit sur `main` qui touche l'application | copie l'application en production par FTP, sans `db/`, `modele/`, `photos/` ni `textures/` |
+| **Récupération des données** | à la main : onglet *Actions*, *Run workflow* | copie `db/`, `modele/`, `photos/` et `textures/` de la production dans `main`, sans relancer le déploiement |
+
+- Secrets du dépôt : `FTP_HOST`, `FTP_USER`, `FTP_PASS`. Si la connexion FTP n'arrive pas dans le dossier du site, indiquer ce dossier dans la variable de dépôt `FTP_DIR` (*Settings*, *Secrets and variables*, *Actions*, *Variables*).
+- Aucun des deux ne supprime de fichier : un fichier retiré d'un côté reste de l'autre.
+- Une modification de `db/default.json` dans git n'est pas déployée : la copier à la main. La récupération la remplace par la version de production.
+- `private/` (sessions, liens de connexion) n'est jamais récupéré.
+
+### Première installation
 
 1. Copier le dossier sur l'hébergement, sans `.git` ni les archives ZIP.
 2. Rendre `db/`, `private/` et `photos/` inscriptibles par PHP.
