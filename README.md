@@ -33,7 +33,7 @@ L'icône personne, en haut à droite, demande l'e-mail de l'administrateur. Si c
   - **Couper** : glisser un trait, droit ou oblique ; il sépare en deux les faces qu'il traverse, jusqu'à leurs bords, ou toutes les faces choisies avant de prendre l'outil. Les extrémités s'accrochent aux coins, Maj limite l'angle à des pas de 15°. Chaque côté devient un groupe, à choisir puis pousser, incliner, etc. ; **Dégrouper** l'annule
   - **Pousser / tirer** : décaler la face choisie
   - **Incliner** : pencher une zone découpée autour d'un de ses 4 bords (charnière) et régler sa longueur
-  - **Appliquer** (Pousser / tirer, Incliner et Sommets) : inscrire la forme obtenue dans la façade ; le décalage, l'angle et les sommets repartent de 0, et les cadres, contours et sommets suivent ensuite les bords de la nouvelle forme
+  - **Appliquer** (Pousser / tirer, Incliner et Sommets) : inscrire la forme obtenue dans la façade ; le décalage, l'angle et les sommets repartent de 0, et les cadres, contours et sommets suivent ensuite les bords de la nouvelle forme. Les flancs du décalage deviennent alors de vraies faces : ils se choisissent, se poussent, se coupent, s'inclinent, se groupent et se fusionnent comme les autres. Pousser un flanc allonge ou raccourcit les faces voisines
 - **Sommets** : glisser les coins d'une zone découpée, qui restent dans le plan de la face ; Maj + glisser choisit plusieurs sommets au cadre (Ctrl + Maj pour ajouter), sur la face choisie ou, sans face choisie, sur toutes celles qui sont visibles, qui se déplacent ensemble ; si une ou plusieurs faces sont sélectionnées avant de passer à Sommets, seuls leurs sommets servent ; Ctrl + A choisit tous les sommets, Ctrl + D aucun ; Suppr les supprime, Ctrl + clic sur une arête en ajoute un ; Ctrl + Maj + clic montre aussi les sommets d'une autre face ; **Aligner** place les sommets choisis sur un même plan, dans la direction où ils varient le moins (profondeur, largeur ou hauteur) et là où se trouvent la plupart d'entre eux, ou sans sommet choisi toute la face sur le plan de sa plus grande surface
 - **Simplifier** (outil Face) : enlever les zones sans effet et réunir celles qui se superposent ou se touchent sur un même plan, sans changer la forme (à 1 cm près) ; toute la maquette, ou seulement les faces choisies
 - **Grouper / Dégrouper** (outil Face) : choisir et modifier d'un bloc les faces choisies avec Ctrl + clic, sans changer leur découpage, puis les rendre de nouveau indépendantes. Maj + clic choisit une seule face dans un groupe
@@ -47,6 +47,7 @@ L'icône personne, en haut à droite, demande l'e-mail de l'administrateur. Si c
 - Coordonnées du modèle en mètres : X est, Y nord, Z haut. L'origine est à lon 2.40322171, lat 48.82697184, altitude 50,43 m NGF.
 - Sur une façade, `u` est la distance depuis la gauche et `v` la hauteur, en mètres. Les textures se placent sur la forme finale vue de face ; les zones découpées, sur le mur d'origine.
 - Pour la toiture : `u = X + 36`, `v = Y + 17`.
+- Flancs : chacun a son repère à plat, rangé à droite du mur : le flanc n° `i` commence à `u = 1000 + 200 i`. Leurs mesures affichées partent de 0.
 - Façades : `chanzy`, `angle`, `chateau`, `valmy`, `cour`, `toit`.
 
 ## Données enregistrées
@@ -99,5 +100,5 @@ L'icône personne bascule alors directement entre visiteur et administrateur, sa
 ## Précautions
 
 - Une partie des photos vient de Google Maps, dont les conditions restreignent la réutilisation. Les remplacer par des photos personnelles avant tout dépôt officiel.
-- Les flancs créés par un pousser / tirer font partie du modèle et des exports, mais ne se choisissent pas : seules les faces vues depuis la rue ou d'en haut sont modifiables.
+- Un flanc garde la texture du bord du mur qu'il prolonge : une photo ne peut pas lui être attribuée séparément.
 - Les hauteurs d'étage marquées « ~ » sont estimées sur photo, à vérifier sur place.
