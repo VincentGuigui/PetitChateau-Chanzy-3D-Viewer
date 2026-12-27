@@ -405,6 +405,27 @@ function glue(R,key){if(!R.some(r=>r.k>=1000))return R;const sub=(a,b)=>[a[0]-b[
       G.forEach(a=>gone.add(a));for(const p of P)extra.push({...r,p:p.map(v=>v.p),q:p.map(v=>v.n)})}
     if(!fail)return[...N.filter((_,i)=>!gone.has(i)),...extra]}
   return R}
+/* Une face poussée le long d'un flanc voisin ne laisse pas de lame : là où le nouveau flanc recouvre l'ancien, les deux s'annulent.
+   RR : morceaux de la façade, FL : nouveaux flancs [{ v : sommets, on : anciens flancs au même bord }], modifiés sur place */
+function cancel(f,RR,FL){const N=[],L=[];
+  for(const x of FL){const on=x.on.filter(r=>r.c.a>1e-4&&x.v.every(a=>Math.abs(dot3(r.c.n,a)-r.c.o)<.003));if(!on.length){L.push(x);continue}
+    const[,T,X]=on[0].ax,K=new Set(on.map(r=>r.k)),n0=on[0].c.n,z=a=>[dot3(T,a),dot3(X,a)],up=l=>areaP(l.map(v=>v.z))<0?l.reverse():l,V=x.v.map(a=>a.slice(0,3).concat(a[3],a[4],a[5]??a[3],a[6]??a[4],a[7]??0)),flat=V.length<4||V[0].every((n,i)=>i>2&&i<5||Math.abs(n-V[1][i]+V[2][i]-V[3][i])<.001);
+    let F0=(flat?[V]:[[V[0],V[1],V[2]],[V[0],V[2],V[3]]]).map(l=>up(l.map(a=>({z:z(a),a:[a]})))).filter(l=>Math.abs(areaP(l.map(v=>v.z)))>1e-5),hit=false;
+    for(let i=0;i<RR.length;i++){const r=RR[i];if(!K.has(r.k)||r.c.a<1e-4||Math.abs(dot3(r.c.n,n0))<.9999||Math.abs(dot3(r.c.n,r.q[0])*Math.sign(dot3(r.c.n,n0))-on[0].c.o)>.003)continue;
+      let A=[up(r.q.map((q,j)=>({z:z(q),a:[r.p[j],q]})))],cut=false;const F1=[];
+      for(const B of F0){let rest=[B];const A0=A;for(const a of A0)rest=rest.flatMap(b=>carve(b,a)||[b]);A=A0.flatMap(a=>{const o=carve(a,B);if(o)cut=true;return o||[a]});F1.push(...rest)}
+      if(!cut)continue;hit=true;F0=F1;const R=A.map(l=>{const p=l.map(v=>v.a[0]),q=l.map(v=>v.a[1]);return{...r,p,q,c:mkc(f,p,q)}});N.push(...R.flatMap(r=>r.q));RR.splice(i,1,...R);i+=R.length-1}
+    if(!hit){L.push(x);continue}for(const l of F0){const v=l.map(v=>v.a[0]);N.push(...v);L.push({...x,v})}}
+  FL.splice(0,FL.length,...L);if(!N.length)return RR;
+  // les voisins reçoivent les nouveaux sommets
+  const d3=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),P=[...new Map(N.map(a=>[a.slice(0,3).map(n=>Math.round(n*500)).join(),a])).values()],add=(q,...M)=>{const at=q.map((a,i)=>{const b=q[(i+1)%q.length],k=d3(a,b);return P.map(n=>[d3(a,n),d3(b,n)]).filter(([s,t])=>s>.002&&t>.002&&s+t-k<1e-5).map(([s])=>s/k).sort((a,b)=>a-b).filter((t,i,l)=>!i||(t-l[i-1])*k>.002)});return at.some(l=>l.length)?[q,...M].map(m=>m.flatMap((a,i)=>[a,...at[i].map(t=>a.map((n,j)=>lerp(n,m[(i+1)%m.length][j],t)))])):null};
+  for(const x of FL){const o=add(x.v);if(o)x.v=o[0]}
+  return RR.map(r=>{const o=add(r.q,r.p);return o?{...r,q:o[0],p:o[1],c:mkc(f,o[1],o[0])}:r})}
+/* Parties du polygone convexe A hors du polygone convexe B, tous deux en sens direct ; rien s'ils ne se recouvrent pas. Sommets { z : place à plat, a : valeurs à interpoler } */
+function carve(A,B){const O=[],ar=l=>areaP(l.map(v=>v.z));let R=A;for(let i=0;i<B.length;i++){const a=B[i].z,b=B[(i+1)%B.length].z,l=dist(a,b);if(l<.002)continue;const D=R.map(({z})=>{const d=((b[0]-a[0])*(z[1]-a[1])-(b[1]-a[1])*(z[0]-a[0]))/l;return Math.abs(d)<.0015?0:d}),I=[],E=[];if(D.every(d=>d<=0))return null;if(D.every(d=>d>=0))continue; // un éclat posé sur le bord n'est que d'un côté
+    R.forEach((v,j)=>{const m=(j+1)%R.length,w=R[m],x=D[j],y=D[m];if(x>=0)I.push(v);if(x<=0)E.push(v);if(x*y<0){const t=x/(x-y),n={z:v.z.map((c,k)=>lerp(c,w.z[k],t)),a:v.a.map((l,k)=>l.map((c,g)=>lerp(c,w.a[k][g],t)))};I.push(n);E.push(n)}});
+    if(E.length>2&&ar(E)>1e-5)O.push(E);R=I;if(R.length<3||ar(R)<1e-4)return null}
+  return O}
 /* Déplacement d'un point de la zone : [selon la normale, selon u, selon v, dont sommets selon u, selon v] */
 function zoff(z){const g=lean0(z),w=warpZ(z);return(u,v,su=0,sv=0)=>{const[a,b,c]=w(u,v),o=g(u+a+su,v+b+sv);return[o[0]+c,o[1]+a,o[2]+b,a,b]}}
 function lean0(z){const t=(z.t||0)*RAD,k=ratio(z),n=k*Math.sin(t),s=z.k?k*Math.cos(t)-1:0,a=arm(z),h=hinge(z),du=h==='l'?s:h==='r'?-s:0,dv=h==='b'?s:h==='t'?-s:0;return(u,v)=>{const m=a.at(u,v);return[z.d+n*m,du*m,dv*m]}}
@@ -493,7 +514,7 @@ function imprint(L,ids=new Set(L.map(x=>x.f))){const geo={...st.geo},mv={};st.re
   st.geo=geo;return z=>mv[z.f]?mv[z.f](z):z}
 /* Nouveaux flancs : les morceaux d'un même plan qui se touchent partagent un repère, au besoin celui d'un flanc déjà inscrit */
 function flanks(f,W,pt,vert){const key=a=>a.slice(0,3).join(),ek=(a,b)=>[key(a),key(b)].sort().join('|'),es=v=>v.map((a,i)=>ek(a,v[(i+1)%v.length])),near=(n,o,v)=>v.every(a=>Math.abs(dot3(n,a)-o)<.003);
-  const Q=(f.fill||[]).flatMap(({v,n,k})=>{const X=v.map(a=>[...pt(a),a[3],a[4],a[5]]),two=X.slice(0,3).length===3&&[0,1,2,3,4,5].some(i=>Math.abs(X[0][i]-X[1][i]+X[2][i]-X[3][i])>.001); // rectangle, ou deux triangles
+  const Q=(f.fill||[]).flatMap(({v,n,k})=>{const X=v.map(a=>[...pt(a),a[3],a[4],a[5]]),two=X.length===4&&[0,1,2,3,4,5].some(i=>Math.abs(X[0][i]-X[1][i]+X[2][i]-X[3][i])>.001); // rectangle, ou deux triangles
     return(two?[[X[0],X[1],X[2]],[X[0],X[2],X[3]]]:[X]).map(v=>{const u=v.filter((a,i)=>key(a)!==key(v.at(i-1)));if(u.length<3)return null;let c=mkc(f,u,u);if(c.a<1e-4)return null;if(dot3(c.n,n)<0){u.reverse();c=mkc(f,u,u)}return{v:u,n:c.n,o:c.o,a:c.a,k,e:es(u)}}).filter(Boolean)}).sort((a,b)=>b.a-a.a);
   const B=[...bands(f)].map(([id,b])=>({id,n:b.ax[0],o:b.o[2],ax:b.ax,mo:b.o,e:new Set(W.filter(p=>p[0][15]===id).flatMap(es))}));let next=Math.max(999,...B.map(b=>b.id),...st.decals.filter(d=>d.facade===f.id).map(kOf))+1;const R=[];
   let rest=new Set(Q);for(const s of rest){rest.delete(s);let b=B.find(b=>dot3(b.n,s.n)>.9999&&near(b.n,b.o,s.v)&&s.e.some(e=>b.e.has(e)));const g=[s];const n=b?b.n:s.n,o=b?b.o:s.o;
@@ -671,17 +692,21 @@ function shape(id){const f=F[id],Z=relief().filter(z=>z.f===id);const G=!!st.geo
       const q=p.map(a=>{const d=sum(L,a,N,T,X);if(!d.some(Boolean)&&a.length<9)return a;if(wl){const go=(h,s,t)=>[0,1,2].map(i=>N[i]*h+T[i]*s+X[i]*t),D=go(d[0],d[1],d[2]),M=go(0,d[3],d[4]);return[a[0]+D[0],a[1]+D[1],a[2]+D[2],a[3],a[4],a[5]+dot3(wl[1],D),a[6]+dot3(wl[2],D),a[7]+dot3(wl[0],D),[a[8]+M[0],a[9]+M[1],a[10]+M[2],a[3],a[4],a[13]+dot3(wl[1],M),a[14]+dot3(wl[2],M),0]]}
         let n=N,w=T;if(f.line&&!L.some(([z])=>z.p))for(const j of[k-1,k+1]){if(j<0||j>S.length-2)continue;const b=S[j>k?k+1:k];if(Math.abs(a[3]-b)<.004&&sum(inn(b+(j>k?.01:-.01),cv),a,...axes(f,j)).every((n,i)=>Math.abs(n-d[i])<1e-6)){const m=nrm(f,j),c=N[0]*m[0]+N[1]*m[1];if(c>-.5){n=[(N[0]+m[0])/(1+c),(N[1]+m[1])/(1+c),0];w=[-n[1],n[0],0]}}}const g=(o,h,s,t)=>[0,1,2].map(i=>a[o+i]+n[i]*h+w[i]*s+X[i]*t),B=a.length>8,mu=d[3]+(B?a[11]:0),mv=d[4]+(B?a[12]:0);return[...g(0,d[0],d[1],d[2]),a[3],a[4],(a[5]??a[3])+d[1],(a[6]??a[4])+d[2],(a[7]??0)+d[0],[...g(B?8:0,0,mu,mv),a[3],a[4],(a[13]??a[3])+mu,(a[14]??a[4])+mv,0]]});
       R.push({p,q,k,W:wl||[N,T,X],w:wl?p[0][28]:k,ax:[N,T,X]})}
-    for(const{p,q,k,w,ax:[N,T,X]}of glue(R,key)){
+    let RR=glue(R,key);const FL=[];for(const r of RR){const{p,q,k,w,ax:[N]}=r;
       const c=mkc(f,p,q),own=k<1000&&Math.abs(q.reduce((s,a,i)=>{const b=q[(i+1)%q.length];return s+(a[5]??a[3])*(b[6]??b[4])-(b[5]??b[3])*(a[6]??a[4])},0))/2<.2*c.a; // face presque de profil : la texture reste attachée à la face
+      r.c=c;r.own=own;const m=[0,1,2].map(i=>q.reduce((s,a)=>s+a[i],0)/q.length);
+      p.forEach((a,i)=>{const j=(i+1)%p.length,ka=key(a),kb=key(p[j]);if(ka===kb)return;const s=ka>kb,k2=s?kb+'|'+ka:ka+'|'+kb,e=s?[q[j],q[i],p[j],a]:[q[i],q[j],a,p[j]];e.push({N,w,m,k,r});E.has(k2)?E.get(k2).push(e):E.set(k2,[e])})}
+    const far=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])>.001,tx=a=>[a[0],a[1],a[2],a[5]??a[3],a[6]??a[4],a[7]??0];
+    for(const l of E.values()){if(!l[1]&&deep(l[0][2],l[0][3]))continue;const[a,b,,,o]=l[0],to=!l[1]?[[a[8]||l[0][2],b[8]||l[0][3]]]:l.some(e=>e[4].k>=1000)?l.slice(1).filter((e,i,L)=>!L.slice(0,i).some(x=>!far(x[0],e[0])&&!far(x[1],e[1]))):[l[1]]; // au bord du mur, le mur suit les sommets déplacés
+      for(const[c,d]of to){if(!far(a,c)&&!far(b,d))continue;const l2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2,s=l2(a,d)<l2(b,c); // flanc coupé par sa plus courte diagonale
+        // vers l'extérieur : à l'opposé de la face la plus saillante
+        const v=s?[a,b,d,c]:[b,d,c,a],n=mkc(f,v,v).n,h=dot3(o.N,[0,1,2].map(i=>a[i]+b[i]-c[i]-d[i])),y=dot3(n,[0,1,2].map(i=>o.m[i]-(a[i]+b[i])/2)),flip=Math.abs(dot3(n,o.N))>.7?dot3(n,o.N)<0:h>0?y>0:y<0;FL.push({v,n:flip?n.map(x=>-x):n,k:o.w,on:l.map(e=>e[4].r).filter(r=>r.k>=1000)})}}
+    RR=cancel(f,RR,FL);
+    for(const{p,q,k,w,c,own,ax:[,T,X]}of RR){
       f.pc.push(c);const T3=trio(q,c);
       if(k>=1000){const o=bands(f).get(k)?.o,s=f.fk.get(k)||{u0:1e9,v0:1e9,u1:-1e9,v1:-1e9,w,a:0,t:[]};if(o){const L=place(p,q.map(a=>[0,0,0,0,0,dot3(T,a)-o[0]+baseU(k-1000),dot3(X,a)-o[1]]),c.a);f.fk.set(k,s);s.a+=c.a;for(const[u,v]of L){s.u0=Math.min(s.u0,u);s.u1=Math.max(s.u1,u);s.v0=Math.min(s.v0,v);s.v1=Math.max(s.v1,v)}T3.forEach((t,i)=>s.t.push({n:pos.length/9+i,p:t.map(i=>L[i]),x:t.map(i=>[q[i][5],q[i][6]])}))}}
-      for(const t of T3)out(own,...t.map(i=>q[i]));const m=[0,1,2].map(i=>q.reduce((s,a)=>s+a[i],0)/q.length);
-      p.forEach((a,i)=>{const j=(i+1)%p.length,ka=key(a),kb=key(p[j]);if(ka===kb)return;const s=ka>kb,k2=s?kb+'|'+ka:ka+'|'+kb,e=s?[q[j],q[i],p[j],a]:[q[i],q[j],a,p[j]];e.push({N,w,m,k});E.has(k2)?E.get(k2).push(e):E.set(k2,[e])})}
-    f.nf=pos.length/9;f.fill=[];const far=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])>.001,tx=a=>[a[0],a[1],a[2],a[5]??a[3],a[6]??a[4],a[7]??0];
-    for(const l of E.values()){if(!l[1]&&deep(l[0][2],l[0][3]))continue;const[a,b,,,o]=l[0],to=!l[1]?[[a[8]||l[0][2],b[8]||l[0][3]]]:l.some(e=>e[4].k>=1000)?l.slice(1).filter((e,i,L)=>!L.slice(0,i).some(x=>!far(x[0],e[0])&&!far(x[1],e[1]))):[l[1]]; // au bord du mur, le mur suit les sommets déplacés
-      for(const[c,d]of to){if(!far(a,c)&&!far(b,d))continue;const l2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2,s=l2(a,d)<l2(b,c);s?out(0,a,b,d,a,d,c):out(0,a,b,c,b,d,c); // flanc coupé par sa plus courte diagonale
-        // vers l'extérieur : à l'opposé de la face la plus saillante
-        const v=(s?[a,b,d,c]:[b,d,c,a]).map(tx),n=mkc(f,v.map(()=>[0,0,0,0,0]),v).n,h=dot3(o.N,[0,1,2].map(i=>a[i]+b[i]-c[i]-d[i])),y=dot3(n,[0,1,2].map(i=>o.m[i]-(a[i]+b[i])/2)),flip=Math.abs(dot3(n,o.N))>.7?dot3(n,o.N)<0:h>0?y>0:y<0;f.fill.push({v,n:flip?n.map(x=>-x):n,k:o.w})}}
+      for(const t of T3)out(own,...t.map(i=>q[i]));}
+    f.nf=pos.length/9;f.fill=FL.map(({v,n,k})=>{for(let i=2;i<v.length;i++)out(0,v[0],v[i-1],v[i]);return{v:v.map(tx),n,k}});
     g=geo(pos,uv);g.setAttribute('uv1',new THREE.Float32BufferAttribute(uv1,2));f.wuv=g.attributes.uv.array.slice();for(const[k,s]of f.fk)if(!(s.u1-s.u0>.001&&s.v1-s.v0>.001))f.fk.delete(k)}
   f.msk=null;clearTimeout(f.ts);f.ts=setTimeout(()=>seen(id),300);
   f.mesh.geometry.dispose();f.mesh.geometry=g;f.mesh.material=f.mat;dress(f);const w=wires[M.facades.indexOf(f)];w.geometry.dispose();w.geometry=new THREE.EdgesGeometry(g,12);hi();draw()}
