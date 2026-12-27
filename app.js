@@ -271,8 +271,17 @@ function clip(p,ax,c){const lo=[],hi=[],D=v=>{const n=v[ax]-c;return Math.abs(n)
 function slit(L,a,b){const l=dist(a,b),x=(b[0]-a[0])/l,y=(b[1]-a[1])/l,off=v=>{const n=(v[3]-a[0])*y-(v[4]-a[1])*x;return Math.abs(n)<.002?0:n},pos=v=>(v[3]-a[0])*x+(v[4]-a[1])*y,N=[];
   const R=L.flatMap(p=>{const D=p.map(off);if(D.every(d=>d<=0)||D.every(d=>d>=0))return[p];const lo=[],hi=[],on=[],new_=[];p.forEach((v,i)=>{const j=(i+1)%p.length,d=D[i],e=D[j];if(d<=0)lo.push(v);if(d>=0)hi.push(v);if(!d)on.push(pos(v));if(d*e<0){const m=v.map((n,k)=>lerp(n,p[j][k],d/(d-e)));lo.push(m);hi.push(m);on.push(pos(m));new_.push(m)}});
     if(Math.min(l,Math.max(...on))-Math.max(0,Math.min(...on))<.01)return[p];N.push(...new_);return[lo,hi].filter(q=>q.length>2)});
-  const at=v=>v.length>8?v.slice(8,11):v.slice(0,3),d3=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
-  return N.length?R.map(p=>p.flatMap((v,i)=>{const w=p[(i+1)%p.length],A=at(v),B=at(w),k=d3(A,B);return[v,...N.map(n=>[n,d3(A,at(n)),d3(B,at(n))]).filter(([,s,t])=>s>.001&&t>.001&&s+t-k<1e-5).sort((x,y)=>x[1]-y[1]).filter((x,i,l)=>!i||x[1]-l[i-1][1]>.001).map(x=>v.map((n,j)=>lerp(n,w[j],x[1]/k)))]})):R}
+  return N.length?knit(R,N):R}
+/* Donner aux morceaux R les points N posés sur leurs bords */
+function knit(R,N){const at=v=>v.length>8?v.slice(8,11):v.slice(0,3),d3=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+  return R.map(p=>p.flatMap((v,i)=>{const w=p[(i+1)%p.length],A=at(v),B=at(w),k=d3(A,B);return[v,...N.map(n=>[n,d3(A,at(n)),d3(B,at(n))]).filter(([,s,t])=>s>.001&&t>.001&&s+t-k<1e-5).sort((x,y)=>x[1]-y[1]).filter((x,i,l)=>!i||x[1]-l[i-1][1]>.001).map(x=>v.map((n,j)=>lerp(n,w[j],x[1]/k)))]}))}
+/* Couper à la valeur c les seuls morceaux retenus par need */
+function clipIn(P,ax,c,need){const N=[],R=P.flatMap(p=>{if(!need(p))return[p];const r=clip(p,ax,c);if(r.length>1)N.push(...r.flat().filter(a=>a[ax]===c&&!p.includes(a)));return r});return N.length?knit(R,N):R}
+/* Triangles d'un polygone convexe : sans triangle plat quand un bord porte des points intermédiaires. Un polygone gauche garde son éventail, qui définit sa forme */
+function trio(q,c){const n=q.length,F0=()=>q.slice(2).map((_,i)=>[0,i+1,i+2]);if(n<4||q.some(a=>off3(c,a)>.001))return F0();
+  const sq=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2,B=q.map(()=>[]),K=q.map(()=>[]),ql=(a,b,d)=>{const x=sq(a,b),y=sq(b,d),z=sq(d,a);return(4*x*z-(x+z-y)**2)/(Math.max(x,y,z)**2||1)};
+  for(let l=1;l<n;l++)for(let i=0;i+l<n;i++){const j=i+l;B[i][j]=l<2?9:-1;for(let k=i+1;k<j;k++){const v=Math.min(B[i][k],B[k][j],ql(q[i],q[k],q[j]));if(v>B[i][j]){B[i][j]=v;K[i][j]=k}}}
+  const T=[],go=(i,j)=>{if(j-i<2)return;const k=K[i][j];T.push([i,k,j]);go(i,k);go(k,j)};go(0,n-1);return T}
 /* Sélection de plans : morceaux de mur (triangles recoupés par les zones), regroupés par plan contigu */
 let ks=[],hv=[],hm=null,kf=[],kb=[],nz=null; // ks : sélection affinée ; kf : morceaux entiers ; kb : cadre par façade ; nz : rectangle qui vient d'être tracé
 const glowM=o=>{const m=new THREE.Mesh(new THREE.BufferGeometry,new THREE.MeshBasicMaterial({color:0xff5a36,transparent:true,opacity:o,side:2,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.add(new THREE.LineSegments(new THREE.BufferGeometry,new THREE.LineBasicMaterial({color:0xff5a36})));m.visible=false;m.renderOrder=1;sc.add(m);return m},hovM=glowM(.25),selM=glowM(.5);
@@ -330,12 +339,15 @@ const uv0=h=>{const f=F[h.object.userData.f],t=h.uv1||h.uv;return[t.x*f.w,t.y*f.
 const off3=(c,a)=>Math.abs(dot3(c.n,a)-c.o);
 function joined(A,B){return A.q.some((a,i)=>{const b=A.q[(i+1)%A.q.length],d=[0,1,2].map(j=>b[j]-a[j]),l=Math.hypot(...d);if(l<.01)return false;const pr=p=>{const w=[0,1,2].map(j=>p[j]-a[j]),t=dot3(w,d)/l;return[t,Math.sqrt(Math.max(0,dot3(w,w)-t*t))]};
   return B.q.some((c,j)=>{const[s,x]=pr(c),[t,y]=pr(B.q[(j+1)%B.q.length]);return x<.03&&y<.03&&Math.min(l,Math.max(s,t))-Math.max(0,Math.min(s,t))>.02})})}
-function coplan(c){if(c.g)return c.g;let rest=faces(c.f).filter(x=>x!==c&&(x.a<.02||Math.abs(dot3(x.n,c.n))>.995)&&x.q.every(a=>off3(c,a)<.12));const g=[c];for(let i=0;i<g.length;i++)rest=rest.filter(x=>{if(!joined(g[i],x))return true;g.push(x);return false});return c.g=g}
+/* Groupes (z.gr) : zones choisies d'un bloc. Groupe du dessus en un morceau, morceaux d'un groupe, groupe que la sélection couvre exactement */
+const grpOf=c=>relief().findLast(z=>z.gr&&!z.i&&z.f===c.f.id&&inZ(z,...c.c)),members=z=>{const K=kin(z);return K.flatMap(x=>faces(F[x.f]).filter(c=>K.includes(grpOf(c))))};
+const exact=()=>{const z=ks[0]&&grpOf(ks[0]),L=z&&members(z),S=new Set(ks);return L&&L.length===ks.length&&L.every(c=>S.has(c))?z:null};
+function coplan(c){if(c.g)return c.g;const own=grpOf(c);let rest=faces(c.f).filter(x=>x!==c&&grpOf(x)===own&&(x.a<.02||Math.abs(dot3(x.n,c.n))>.995)&&x.q.every(a=>off3(c,a)<.12));const g=[c];for(let i=0;i<g.length;i++)rest=rest.filter(x=>{if(!joined(g[i],x))return true;g.push(x);return false});return c.g=g}
 function under(e){const h=zhit(e);if(!h)return null;const f=F[h.object.userData.f],[u,v]=uv0(h),p=[h.point.x,-h.point.z,h.point.y];let r=null,m=.05;for(const c of faces(f))if(inP(c.uv,u,v,.01)){const o=off3(c,p);if(o<m){m=o;r=c}}return r}
-const target=e=>{const c=under(e);return c?e.shiftKey?[c]:coplan(c):[]};
-function glow(m,cs){m.visible=cs.length>0;if(!m.visible)return;const p=[];for(const{q}of cs)for(let i=1;i<q.length-1;i++)for(const a of[q[0],q[i],q[i+1]])p.push(a[0],a[1],a[2]);m.geometry.dispose();m.geometry=geo(p);const l=m.children[0];l.geometry.dispose();l.geometry=new THREE.EdgesGeometry(m.geometry,12)}
+const target=e=>{const c=under(e);if(!c||e.shiftKey&&tool==='cut')return c?[c]:[];const z=grpOf(c);return z?members(z):coplan(c)};
+function glow(m,cs){m.visible=cs.length>0;if(!m.visible)return;const p=[];for(const c of cs)for(const t of trio(c.q,c))for(const i of t)p.push(...c.q[i].slice(0,3));m.geometry.dispose();m.geometry=geo(p);const l=m.children[0];l.geometry.dispose();l.geometry=new THREE.EdgesGeometry(m.geometry,12)}
 const edit=t=>t==='push'||t==='tilt'||t==='vert';
-function hi(){const cut=tool==='cut',Z=edit(tool)?relief().filter(z=>z.P&&!z.i):[],z=zcur(),K=z?tool==='vert'?zset():kin(z):[],inn=L=>L.flatMap(z=>faces(F[z.f]).filter(c=>inZ(z,...c.c)));glow(selM,cut?ks:inn(Z.filter(z=>K.includes(z))));glow(hovM,cut?hv:inn(Z.filter(z=>!K.includes(z))))}
+function hi(){const cut=tool==='cut'||tool==='slice',Z=edit(tool)?relief().filter(z=>z.P&&!z.i):[],z=zcur(),K=z?tool==='vert'?zset():kin(z):[],inn=L=>L.flatMap(z=>faces(F[z.f]).filter(c=>inZ(z,...c.c)));glow(selM,cut?ks:inn(Z.filter(z=>K.includes(z))));glow(hovM,cut?hv:inn(Z.filter(z=>!K.includes(z))))}
 function aim(e){hm={clientX:e.clientX,clientY:e.clientY};const g=target(e);if(g.length===hv.length&&g.every((c,i)=>c===hv[i]))return;hv=g;hi();draw()}
 const byF=L=>{const m=new Map;for(const c of L)m.has(c.f)?m.get(c.f).push(c):m.set(c.f,[c]);return[...m]},bbox=P=>{const U=P.flat().map(a=>a[0]),W=P.flat().map(a=>a[1]);return{u0:Math.min(...U),v0:Math.min(...W),u1:Math.max(...U),v1:Math.max(...W)}};
 /* Zone existante qui couvre exactement ces morceaux */
@@ -350,9 +362,9 @@ function crop3(){ks=byF(kf).flatMap(([f,cs])=>{const b=kb.find(b=>b.f===f.id);re
     return P.map(p=>mkc(f,p,p)).filter(c=>c.a>.001&&c.c[0]>b.u0&&c.c[0]<b.u1&&c.c[1]>b.v0&&c.c[1]<b.v1)})});
   hi();draw();zform();if(zs&&!kf.length)return say('Zone choisie : à ajuster');say(ks.length?'Sélection : '+ks.length+(ks.length>1?' faces, ':' face, ')+fmt(ks.reduce((s,c)=>s+c.a,0))+' m²':'Aucune face sélectionnée')}
 /* La sélection devient une zone à pousser, une par façade, liées entre elles */
-function grab(quiet){const by=byF(ks);ks=[];
+function grab(quiet){const by=byF(ks),z=exact();ks=[];if(z){zs=z.id;return}
   if(by.length===1){const z=same(...by[0]);if(z){zs=z.id;return}}
-  const g=uid(),N=by.map(([f,cs])=>{const P=cs.map(c=>c.uv);return{id:uid(),f:f.id,...bbox(P),P,d:0,g}});
+  const g=uid(),N=by.map(([f,cs])=>{const P=cs.map(c=>c.uv);return{id:uid(),f:f.id,...bbox(P),P,d:0,g,e:1}}); // e : le mur n'est coupé que le long du contour
   st.relief=[...relief(),...N];zs=N[0].id;if(!quiet)commit();N.forEach(z=>shape(z.f))}
 /* Aligner : le plan qui porte la plus grande surface de la face ; ses points le rejoignent selon la normale du mur */
 function level(){if(tool==='vert'){if(zm.size&&!vs.size)vs=new Set(zset().flatMap(z=>outline(z).flat().filter(p=>!p.off).map(p=>z.id+'|'+p.k)));const S=vsel();if(S.reduce((n,o)=>n+o.s.length,0)>1)return levelV(S)}
@@ -411,13 +423,16 @@ function settle(L,FS){const REF=FS.map(id=>solid(F[id])),R0=st.relief,G0=st.geo,
   st.relief=(R0||[]).filter(x=>!(x.i&&L.includes(x))).map(x=>{if(!L.includes(x))return mv(x);const n={...x,d:0,b:1};for(const k of['t','k','h','m','p','x','r'])delete n[k];return mv(n)});FS.forEach(shape);
   if(FS.every((id,i)=>alike(REF[i],solid(F[id]))))return true;st.geo=G0;st.relief=R0;FS.forEach(shape);return false}
 /* Projets d'avant : passer leur forme appliquée au repère actuel ; au besoin, les réglages en attente sur la façade y sont inscrits */
-function modern(){for(const id in st.geo||{}){if(st.geo[id][0]?.[0].length!==13)continue;shape(id);const Z=relief().filter(z=>z.f===id);settle([],[id])||settle(Z.filter(z=>z.m||z.p||z.t||z.r||z.i),[id])||settle(Z,[id])}}
+function modern(){for(const x of relief()){const z=x.i&&relief().find(z=>z.id===x.i);if(z)z.gr=1}
+  for(const id in st.geo||{}){if(st.geo[id][0]?.[0].length!==13)continue;shape(id);const Z=relief().filter(z=>z.f===id);settle([],[id])||settle(Z.filter(z=>z.m||z.p||z.t||z.r||z.i),[id])||settle(Z,[id])}}
+/* La zone modifie-t-elle la forme ? */
+const acts=x=>!!(x.d||x.t||x.m||x.p||x.r&&outline(x).flat().some(p=>p.off&&zoff(x)(...p.a).some(n=>Math.abs(n)>.002)));
 /* Appliquer : la forme obtenue devient celle de la façade (st.geo) ; la zone repart de 0, à la même place */
-function apply(){const z=zcur();if(!z)return;const has=x=>x.d||x.t||x.m||x.p||x.r&&outline(x).flat().some(p=>p.off&&zoff(x)(...p.a).some(n=>Math.abs(n)>.002)),K=tool==='vert'?zset():kin(z),own=[...K,...relief().filter(x=>K.some(z=>z.id===x.i))];if(!own.some(has))return say('Rien à appliquer');
+function apply(){const z=zcur();if(!z)return;const K=tool==='vert'?zset():kin(z),own=[...K,...relief().filter(x=>K.some(z=>z.id===x.i))];if(!own.some(acts))return say('Rien à appliquer');
   const FS=[...new Set(own.map(x=>x.f))],R0=st.relief;
   // si d'autres zones se superposent, l'ordre compte : les appliquer aussi
   const more=R0.filter(x=>own.includes(x)||FS.includes(x.f)&&kin(x).every(k=>FS.includes(k.f)));if(!settle(own,FS)&&!settle(more,FS))return say('Impossible d’appliquer ici');vs.clear();commit();hi();draw();zform();over();say('Forme appliquée')}
-/* Fusionner : zones entièrement recouvertes par la face z ou par la sélection */
+/* Grouper : zones entièrement recouvertes par la face z ou par la sélection */
 const inside=(x,has)=>{const c=faces(F[x.f]).filter(c=>inZ(x,...c.c));return c.length>0&&c.every(has)};
 function covered(){if(tool==='cut'){const S=new Set(ks),by=byF(ks),z=by.length===1&&same(...by[0]);return relief().filter(x=>!x.i&&x!==z&&inside(x,c=>S.has(c)))}
   const K=zcur()?kin(zcur()):[];return relief().filter(x=>!x.i&&!K.includes(x)&&K.some(z=>z.f===x.f&&inside(x,c=>inZ(z,...c.c))))}
@@ -441,8 +456,8 @@ function fuse(f,G,id){const big=G.reduce((a,c)=>c.a>a.a?c:a),read=L=>{const D=ne
 function simplify(){const S=ks.slice(),scope=S.length?relief().filter(z=>S.some(c=>c.f.id===z.f&&inZ(z,...c.c))):relief(),ids=new Set(scope.flatMap(kin).flatMap(z=>[z.id,...relief().filter(x=>x.i===z.id).map(x=>x.id)])),FS=[...new Set(relief().filter(z=>ids.has(z.id)).map(z=>z.f))],n0=relief().length;
   const REF=Object.fromEntries(FS.map(id=>[id,solid(F[id])])),attempt=(next,L,fix)=>{const old=st.relief;st.relief=next;L.forEach(shape);if(fix){fix();L.forEach(shape)}if(L.every(id=>alike(REF[id],solid(F[id]))))return true;st.relief=old;L.forEach(shape);return false},drop=(L,K)=>L.filter(x=>!K.includes(x)).map(x=>K.some(z=>z.id===x.i)?(({i,...r})=>r)(x):x);
   // zones sans effet, les absorbées d'abord ; une zone fusionnée reste tant qu'elle en réunit d'autres
-  const useless=()=>{for(const z of relief().filter(z=>ids.has(z.id)).sort((a,b)=>!!b.i-!!a.i)){if(!relief().includes(z))continue;const K=kin(z);if(K.some(z=>z.b)||relief().some(x=>K.some(z=>z.id===x.i)))continue;attempt(drop(relief(),K),[...new Set(K.map(x=>x.f))])}};useless();
-  for(const id of FS){const f=F[id],done=new Set;for(;;){const mine=relief().filter(z=>z.f===id&&ids.has(z.id)&&kin(z).length===1),C=faces(f).filter(c=>c.a>.001&&mine.some(z=>inZ(z,...c.c))),c=C.filter(c=>!done.has(kpt(c.c))&&Math.abs(dot3(c.n,nrm(f,seg(f,c.c[0]))))>.3).sort((a,b)=>b.a-a.a)[0];if(!c)break;
+  const useless=()=>{for(const z of relief().filter(z=>ids.has(z.id)).sort((a,b)=>!!b.i-!!a.i)){if(!relief().includes(z))continue;const K=kin(z);if(K.some(z=>z.b||z.gr)||relief().some(x=>K.some(z=>z.id===x.i)))continue;attempt(drop(relief(),K),[...new Set(K.map(x=>x.f))])}};useless();
+  for(const id of FS){const f=F[id],done=new Set;for(;;){const mine=relief().filter(z=>z.f===id&&ids.has(z.id)&&!z.gr&&kin(z).length===1),C=faces(f).filter(c=>c.a>.001&&mine.some(z=>inZ(z,...c.c))),c=C.filter(c=>!done.has(kpt(c.c))&&Math.abs(dot3(c.n,nrm(f,seg(f,c.c[0]))))>.3).sort((a,b)=>b.a-a.a)[0];if(!c)break;
       const flat3=c=>({q:c.uv.map(a=>[...a,0])});let rest=C.filter(x=>x!==c&&x.q.every(q=>off3(c,q)<.006));const G=[c];for(let i=0;i<G.length;i++)rest=rest.filter(x=>{if(!joined(flat3(G[i]),flat3(x)))return true;G.push(x);return false});G.forEach(c=>done.add(kpt(c.c)));
       // zones entièrement dans ce plan ; d'abord avec celles qui n'en débordent que de quelques éclats
       const out=z=>{let t=0,o=0;for(const c of C)if(inZ(z,...c.c)){t+=c.a;if(!G.includes(c))o+=c.a}return t?o/t:1};
@@ -453,13 +468,99 @@ function simplify(){const S=ks.slice(),scope=S.length?relief().filter(z=>S.some(
   if(relief().length===n0){draw();return say('Rien à simplifier')}
   const n=relief().length;zs=null;nz=null;kf=[];kb=[];ks=[];commit();hi();draw();zform();over();say(n0+' zones réduites à '+n)}
 function planes(){let L=kf.slice(),n=0;while(L.length){const g=coplan(L[0]);L=L.filter(c=>c!==L[0]&&!g.includes(c));n++}return n}
-function canMerge(){if(tool!=='cut')return edit(tool)&&covered().length>0;if(!ks.length)return false;const by=byF(ks);return covered().length>0||!(by.length===1&&same(...by[0]))&&planes()>1}
+function canMerge(){if(tool!=='cut')return edit(tool)&&covered().length>0;if(!ks.length||exact())return false;const by=byF(ks);return covered().length>0||!(by.length===1&&same(...by[0]))&&planes()>1}
 function merge(){const cut=tool==='cut',C=covered().map(x=>x.id),n=cut?planes():C.length+1;if(cut)grab(true);const K=kin(zcur());for(const x of relief())if(C.includes(x.id)&&!K.includes(x))x.i=(K.find(z=>z.f===x.f)||K[0]).id; // x.i : absorbée, elle garde son effet mais ne se choisit plus
-  st.relief=[...relief().filter(x=>!K.includes(x)),...K];commit();K.forEach(z=>shape(z.f));if(cut){const L=K.flatMap(z=>faces(F[z.f]).filter(c=>inZ(z,...c.c)));pickF(L)}zform();over();say(K.length>1?'Faces liées : une par façade':n+' faces fusionnées')}
+  for(const z of K)z.gr=1;
+  st.relief=[...relief().filter(x=>!K.includes(x)),...K];commit();K.forEach(z=>shape(z.f));if(cut){const L=K.flatMap(z=>faces(F[z.f]).filter(c=>inZ(z,...c.c)));pickF(L)}zform();over();say(K.length>1?'Faces groupées, une par façade':n+' faces groupées')}
+/* Dégrouper : les faces du groupe se choisissent de nouveau une à une ; ce que le groupe a décalé ou incliné reste, inscrit dans la façade */
+function ungroup(){const K=[...new Set(ks.map(grpOf).filter(Boolean))].flatMap(kin).filter((z,i,L)=>L.indexOf(z)===i),I=K.map(z=>z.id),FS=[...new Set(K.map(z=>z.f))];if(!K.length)return;
+  if(K.some(acts)&&!settle(K,FS)&&!settle(relief().filter(x=>FS.includes(x.f)&&kin(x).every(k=>FS.includes(k.f))),FS))return say('Impossible de dégrouper ici');
+  const old=relief().filter(z=>I.includes(z.id));st.relief=relief().filter(z=>!I.includes(z.id)).map(x=>I.includes(x.i)?(({i,...r})=>r)(x):x);zs=null;FS.forEach(shape);commit();pickF(old.flatMap(z=>faces(F[z.f]).filter(c=>inZ(z,...c.c))));say('Faces dégroupées')}
+/* Fusionner : grouper, inscrire la forme dans la façade, puis refaire celle-ci avec le moins de faces possible, à forme et textures égales */
+function weld(){const S=ks.length;if(S<2)return;const R0=st.relief,G0=st.geo,C=covered().map(x=>x.id),R=new Map(byF(ks).map(([f])=>[f.id,solid(f)]));grab(true);
+  const K=kin(zcur()),I=K.map(z=>z.id),own=relief().filter(x=>I.includes(x.id)||C.includes(x.id)||C.includes(x.i)||I.includes(x.i)),FS=[...new Set(own.map(z=>z.f))],REF=FS.map(id=>R.get(id)||solid(F[id])),all=relief().filter(x=>own.includes(x)||FS.includes(x.f)&&kin(x).every(k=>FS.includes(k.f)));
+  if(!settle(own,FS)&&!settle(all,FS)){st.relief=R0;st.geo=G0;zs=null;FS.forEach(shape);pickF([]);return say('Impossible de fusionner ici')}
+  const gone=new Set(own.map(x=>x.id).filter(i=>!I.includes(i)));st.relief=[...relief().filter(x=>!gone.has(x.id)&&!I.includes(x.id)),...relief().filter(x=>I.includes(x.id)).map(z=>({...z,gr:1,b:1}))];
+  const R1=st.relief,G1=st.geo;FS.forEach((id,n)=>{const f=F[id];
+    for(const tol of[.008,.002,0]){const G=tol?reduce(f,st.geo[id],tol):st.geo[id];st.geo={...st.geo,[id]:G};
+      // la zone reprend les bords des faces obtenues
+      st.relief=relief().map(z=>{if(z.f!==id||!I.includes(z.id))return z;const P=G.map(p=>p.map(a=>[a[3],a[4]])).filter(p=>inZ(R1.find(x=>x.id===z.id),...cen(p)));return P.length?{...z,...bbox(P),P,w:1,e:1}:z});
+      shape(id);if(!tol||alike(REF[n],solid(f)))break;st.geo={...st.geo,[id]:G1[id]};st.relief=relief().map(z=>z.f===id?R1.find(x=>x.id===z.id)||z:z)}});
+  const L=members(relief().find(z=>z.id===I[0]));commit();pickF(L);say(S+' faces fusionnées en '+L.length)}
+const cen=p=>[0,1].map(j=>p.reduce((s,a)=>s+a[j],0)/p.length);
+/* Refaire les polygones G d'une façade avec moins de faces. Se réunissent les morceaux voisins d'un même plan, dont la texture se prolonge, et qui sont dans les mêmes zones.
+   Un sommet n'est retiré que s'il est aligné pour toutes les faces qui l'utilisent : elles restent jointives */
+function reduce(f,G,tol){const key=a=>(a.length>8?a.slice(8,11):a.slice(0,3)).map(n=>Math.round(n*200)).join(),val=a=>[a[0],a[1],a[2],a[3],a[4],a[5]??a[3],a[6]??a[4],a[7]??0],Z=relief().filter(z=>z.f===f.id),ek=(a,b)=>a<b?a+'|'+b:b+'|'+a;
+  const T=G.map(p=>{const c=mkc(f,p,p),flat=Math.abs(areaP(c.uv))<.2*c.a,n=c.n,x=Math.abs(n[2])>.9?[1,0,0]:[-n[1]/Math.hypot(n[0],n[1]),n[0]/Math.hypot(n[0],n[1]),0],y=[n[1]*x[2]-n[2]*x[1],n[2]*x[0]-n[0]*x[2],n[0]*x[1]-n[1]*x[0]],k=p.map(key);
+    return{p,c,k,flat,to:flat?a=>[dot3(a,x),dot3(a,y)]:a=>[a[3],a[4]],s:(p[0][15]??seg(f,c.c[0]))+(Math.abs(areaP(p.map(a=>val(a).slice(5,7))))<.2*c.a?'|p|':'|')+Z.filter(z=>inZ(z,...c.c)).map(z=>z.id).join()}}),E=new Map;
+  T.forEach(t=>t.k.forEach((a,i)=>{const e=ek(a,t.k[(i+1)%t.k.length]);E.has(e)?E.get(e).push(t):E.set(e,[t])}));
+  /* 8 valeurs par sommet, fonctions affines de la place : écart maximal au meilleur ajustement */
+  const fits=(L,to)=>{const X=L.flatMap(t=>t.p.map(a=>[to(a),val(a)])),o=cen(X.map(x=>x[0])),m=X[0][1].map((_,j)=>X.reduce((s,x)=>s+x[1][j],0)/X.length);let a=0,b=0,d=0;const U=m.map(()=>[0,0]);
+    for(const[[u,v],w]of X){const x=u-o[0],y=v-o[1];a+=x*x;b+=x*y;d+=y*y;w.forEach((n,j)=>{U[j][0]+=x*(n-m[j]);U[j][1]+=y*(n-m[j])})}const D=a*d-b*b;if(D<1e-9)return false;
+    return X.every(([[u,v],w])=>w.every((n,j)=>{const g=(U[j][0]*d-U[j][1]*b)/D,h=(U[j][1]*a-U[j][0]*b)/D;return Math.abs(m[j]+g*(u-o[0])+h*(v-o[1])-n)<tol}))};
+  const turn=(a,b,c)=>((b[0]-a[0])*(c[1]-b[1])-(b[1]-a[1])*(c[0]-b[0]))/(dist(a,b)*dist(b,c)||1);
+  /* Contours d'un ensemble de morceaux, dans le sens direct ; rien s'ils se recoupent */
+  const rings=L=>{const N=new Map,to=L[0].to;let A=0;for(const t of L){const q=t.p.map((a,i)=>({a,k:t.k[i],q:to(a)})).filter((v,i,l)=>v.k!==l.at(i-1).k),s=areaP(q.map(v=>v.q));if(s<0)q.reverse();A+=Math.abs(s);q.forEach((v,i)=>{const w=q[(i+1)%q.length];if(!N.delete(w.k+'|'+v.k)){if(N.has(v.k+'|'+w.k))A=NaN;N.set(v.k+'|'+w.k,[v,w])}})}
+    const R=[],from=new Map;for(const[v,w]of N.values()){if(from.has(v.k))return null;from.set(v.k,[v,w])}
+    while(from.size){let[k,e]=from.entries().next().value;const r=[];while(e){from.delete(k);r.push({...e[0],one:E.get(ek(k,e[1].k)).length<2});k=e[1].k;e=from.get(k)}if(k!==r[0].k)return null;R.push(r)}
+    return Math.abs(R.reduce((s,r)=>s+areaP(r.map(v=>v.q)),0)-A)<1e-4?R:null};
+  // plans : du plus grand morceau vers ses voisins
+  let rest=new Set(T.slice().sort((a,b)=>b.c.a-a.c.a));const W=[];
+  for(const t of rest){rest.delete(t);const L=[t];if(t.c.a>1e-5)for(let i=0;i<L.length;i++)for(let j=0;j<L[i].k.length;j++)for(const x of E.get(ek(L[i].k[j],L[i].k[(j+1)%L[i].k.length])))if(rest.has(x)&&x.s===t.s&&x.flat===t.flat&&(x.c.a<1e-3||dot3(x.c.n,t.c.n)>.98)&&fits([...L,x],t.to)){L.push(x);rest.delete(x)}
+    const r=rings(L);if(r)W.push({L,R:r});else for(const x of L)W.push({L:[x],R:rings([x])})}
+  // sommets : retirés s'ils sont alignés dans tous les contours où ils figurent
+  const at=new Map;for(const w of W)for(const r of w.R||[])r.forEach((v,i)=>{v.r=r;v.i=i;at.has(v.k)?at.get(v.k).push(v):at.set(v.k,[v])});for(const w of W)if(!w.R)for(const t of w.L)for(const k of t.k)at.delete(k);
+  const step=(v,d)=>{const r=v.r;let i=v.i;do i=(i+d+r.length)%r.length;while(r[i].off);return i};
+  const free=v=>{const r=v.r,a=step(v,-1),b=step(v,1);if(r.filter(x=>!x.off).length<4)return false;const A=r[a],B=r[b],x=[0,1,2].map(j=>B.a[j]-A.a[j]),l=dot3(x,x);if(l<1e-6)return false;let one=false;for(let i=a;i!==b;i=(i+1)%r.length)one||=r[i].one;
+    for(let i=(a+1)%r.length;i!==b;i=(i+1)%r.length){const p=r[i].a,t=dot3(x,[0,1,2].map(j=>p[j]-A.a[j]))/l,near=(P,Q,R)=>P.every((n,j)=>Math.abs(lerp(n,R[j],t)-Q[j])<tol/2);if(t<0||t>1||!near(val(A.a),val(p),val(B.a))||one&&p.length>8&&!near(A.a.slice(8,15),p.slice(8,15),B.a.slice(8,15)))return false}return true};
+  // le flanc entre deux faces décalées garde sa texture s'il est de largeur constante ; les deux faces doivent avoir les mêmes voisins
+  const flank=V=>{if(V.length>2)return false;const N=V.map(v=>[step(v,-1),v.i,step(v,1)].map(i=>v.r[i]));if(N[1]&&N[1][0].k!==N[0][0].k)N[1].reverse();if(N[1]&&N[1].some((v,i)=>v.k!==N[0][i].k))return false;
+    const D=N[0].map((v,i)=>{const b=N[1]?.[i].a||v.a.slice(8,11);return b.length?[0,1,2].map(j=>v.a[j]-b[j]):[0,0,0]});return D.every(d=>d.every((n,j)=>Math.abs(n-D[0][j])<.002))};
+  for(let n=1;n;){n=0;for(const V of at.values())if(!V[0].off&&V.every(free)&&flank(V)){V.forEach(v=>v.off=1);n=1}}
+  // faces convexes : triangles entre les vrais coins, réunis tant que possible ; les points gardés sur les bords droits sont remis ensuite
+  return W.flatMap(({L,R})=>{if(!R)return L.map(t=>t.p);const N=R.map(r=>r.filter(v=>!v.off)),mid=new Map,H=N.map(r=>{const c=r.slice();for(let i=0;i<c.length&&c.length>3;){const[d,t]=seg2(c[i].q,c.at(i-1).q,c[(i+1)%c.length].q);d<2e-4&&t>0&&t<1?(c.splice(i,1),i=Math.max(0,i-1)):i++}
+      c.forEach((v,i)=>{const w=c[(i+1)%c.length],a=r.indexOf(v),m=[];for(let j=(a+1)%r.length;r[j]!==w;j=(j+1)%r.length)m.push(r[j]);mid.set(v.k+'|'+w.k,m)});return c});
+    const v2=l=>l.map(v=>new THREE.Vector2(...v.q)),out=H.filter(r=>areaP(r.map(v=>v.q))>0),holes=H.filter(r=>!out.includes(r));if(!out.length||out.length>1&&holes.length)return L.map(t=>t.p);
+    let P=out.flatMap(r=>{const A=[...r,...(holes.flat())];return THREE.ShapeUtils.triangulateShape(v2(r),holes.map(v2)).map(t=>t.map(i=>A[i]))}).map(p=>areaP(p.map(v=>v.q))<0?p.reverse():p);
+    if(Math.abs(P.reduce((s,p)=>s+areaP(p.map(v=>v.q)),0)-H.reduce((s,r)=>s+areaP(r.map(v=>v.q)),0))>1e-3)return L.map(t=>t.p);
+    for(let i=0;i<P.length;i++)for(let j=0;j<P.length;j++){if(i===j)continue;const A=P[i],B=P[j],x=A.findIndex((a,x)=>{const y=B.findIndex(b=>b.k===a.k);return y>=0&&B.at(y-1).k===A[(x+1)%A.length].k});if(x<0)continue;const y=B.findIndex(b=>b.k===A[x].k),q=[...A.slice(x+1),...A.slice(0,x+1),...B.slice(y+1),...B.slice(0,y)].slice(0,-1);
+      if(new Set(q.map(v=>v.k)).size===q.length&&q.every((v,n)=>turn(q.at(n-1).q,v.q,q[(n+1)%q.length].q)>-1e-6)){P[i]=q;P.splice(j,1);if(j<i)i--;j=-1}}
+    return P.map(p=>p.flatMap((v,i)=>[v,...mid.get(v.k+'|'+p[(i+1)%p.length].k)||[]]).map(v=>v.a))})}
+/* Couper : un trait sépare en deux groupes les faces qu'il traverse, jusqu'à leurs bords, ou les faces choisies d'avance. Le plan de coupe est perpendiculaire à la première face visée */
+const M3=p=>[p.x,-p.z,p.y];
+function corners(T){return byF(T).flatMap(([f,cs])=>loops({f:f.id,P:cs.map(c=>c.uv),w:1}).flat().map(a=>{for(const c of cs){const i=c.uv.findIndex(b=>dist(a,b)<.006);if(i>=0)return Y(...c.q[i])}}).filter(Boolean))}
+const snapC=(e,L)=>{const r=$('p3').getBoundingClientRect(),m=[e.clientX-r.left,e.clientY-r.top],b=L.map(p=>[p,s3(p)]).filter(x=>x[1]).map(([p,q])=>[dist(m,q),p]).sort((a,b)=>a[0]-b[0])[0];return b&&b[0]<12?b[1].clone():null};
+function sliceMove(e,h0){const q=snapC(e,zd.C)||h0?.point.clone()||vhit();if(!q||!zd.mv&&dist(zd.xy,[e.clientX,e.clientY])<5)return;zd.mv=1;const n=zd.c.n,h=Math.abs(n[2])>.9?[1,0,0]:[-n[1]/Math.hypot(n[0],n[1]),n[0]/Math.hypot(n[0],n[1]),0],v=[n[1]*h[2]-n[2]*h[1],n[2]*h[0]-n[0]*h[2],n[0]*h[1]-n[1]*h[0]],w=M3(q.clone().sub(zd.p));let x=dot3(w,h),y=dot3(w,v),a=Math.atan2(y,x);
+  let to=q;if(e.shiftKey){a=Math.round(a/(RAD*15))*RAD*15;const l=x*Math.cos(a)+y*Math.sin(a);x=l*Math.cos(a);y=l*Math.sin(a);to=zd.p.clone().add(Y(...h.map((n,i)=>n*x+v[i]*y)))}
+  if(Math.hypot(x,y)<.05)return;zd.q=to;const N=h.map((n,i)=>v[i]*Math.cos(a)-n*Math.sin(a));zd.cut={N,o:dot3(N,M3(zd.p))};let t=Math.round(a/RAD*10)/10;t=t>90?t-180:t<=-90?t+180:t;zd.t=t;
+  // toutes les faces sous le trait sont coupées
+  if(!zd.set){const[a,b]=zd.xy,T=new Set(zd.T0);for(let i=1;i<=24;i++)target({clientX:lerp(a,e.clientX,i/24),clientY:lerp(b,e.clientY,i/24)}).forEach(c=>T.add(c));zd.T=ks=[...T];hi();draw()}over()}
+const offs=(c,{N,o})=>c.q.map(a=>{const d=dot3(N,a)-o;return Math.abs(d)<.003?0:d});
+/* Trace de la coupe sur chaque morceau */
+const trace=(T,k)=>T.flatMap(c=>{const D=offs(c,k),L=[];c.q.forEach((a,i)=>{const j=(i+1)%D.length,b=c.q[j];if(!D[i])L.push(a);if(D[i]*D[j]<0)L.push([0,1,2].map(n=>lerp(a[n],b[n],D[i]/(D[i]-D[j]))))});return L.length===2?[L.map(a=>Y(...a))]:[]});
+function sliceDraw(s){const T=zd?.k==='slice'?zd.T:hv.length?hv:ks,dot=(p,a)=>{const q=s3(p);if(q)el('circle',{cx:q[0],cy:q[1],...a},s)};for(const p of zd?.C||corners(T))dot(p,{r:4,fill:'#fff',stroke:'#ff5a36','stroke-width':2});if(!zd?.cut)return;
+  const line=(p,q,a)=>{const x=s3(p),y=s3(q);if(x&&y)el('path',{d:'M'+x.map(n=>n.toFixed(1)).join(' ')+'L'+y.map(n=>n.toFixed(1)).join(' '),fill:'none',...a},s)};
+  for(const[p,q]of trace(zd.T,zd.cut)){line(p,q,{stroke:'#fff','stroke-width':5});line(p,q,{stroke:'#1677ff','stroke-width':2.5})}line(zd.p,zd.q,{stroke:'#1677ff','stroke-width':1.5,'stroke-dasharray':'5 4'});for(const p of[zd.p,zd.q])dot(p,{r:6,fill:'#1677ff',stroke:'#fff','stroke-width':2});
+  const m=s3(zd.q);if(m)el('text',{x:m[0]+14,y:m[1]-12,'font-size':14,'font-weight':650,fill:'#fff',stroke:'#1d242c','stroke-width':4,'paint-order':'stroke'},s).textContent=fmt(zd.t)+'°'}
+function slice(T,k){const U=new Map,FS=new Set;for(const c of T){const g=grpOf(c)?.g||'';U.has(g)?U.get(g).push(c):U.set(g,[c])} // chaque groupe déjà fait est coupé à part
+  let n=0;for(const[g,L]of U){const S=[[],[]];for(const c of L){const D=offs(c,k),H=[[],[]];c.uv.forEach((a,i)=>{const j=(i+1)%D.length,b=c.uv[j];if(D[i]<=0)H[0].push(a);if(D[i]>=0)H[1].push(a);if(D[i]*D[j]<0){const m=a.map((n,x)=>lerp(n,b[x],D[i]/(D[i]-D[j])));H[0].push(m);H[1].push(m)}});
+      H.forEach((u,i)=>{if(u.length>2&&D.some(d=>i?d>0:d<0))S[i].push([c.f.id,u])})}
+    if(S.some(L=>L.reduce((s,[,u])=>s+Math.abs(areaP(u)),0)<.01))continue;n++;
+    const ids=[...new Set(L.map(c=>c.f.id))],N=S.flatMap(L=>{const g=uid();return ids.flatMap(f=>{const P=dissolve(L.filter(x=>x[0]===f).map(x=>x[1]));return P.length?[{id:uid(),f,...bbox(P),P,d:0,g,gr:1,w:1,e:1}]:[]})}),In=new Set(L);ids.forEach(f=>FS.add(f));
+    // l'ancien groupe disparaît, ou reste dessous s'il porte un décalage ou d'autres faces
+    const old=g?relief().filter(x=>x.g===g):[],whole=old.length>0&&old.every(x=>inside(x,c=>In.has(c))),drop=whole&&!old.some(y=>acts(y)||relief().some(z=>z.i===y.id));
+    st.relief=[...relief().filter(x=>!drop||!old.includes(x)).map(x=>whole&&old.includes(x)?{...x,i:(N.find(z=>z.f===x.f)||N[0]).id}:x),...N]}
+  ks=[];kf=[];kb=[];hv=[];if(n){commit();FS.forEach(shape)}hi();draw();zform();over();say(n?(T.length>1?'Faces coupées':'Face coupée')+' en deux : « Sélectionner » pour choisir un côté':'Le trait ne traverse pas la face')}
 function shape(id){const f=F[id],Z=relief().filter(z=>z.f===id);const G=!!st.geo?.[id];if(!Z.length&&!G&&!f.cut)return;f.cut=Z.length>0||G;f.pc=null;ks=ks.filter(c=>c.f!==f);kf=kf.filter(c=>c.f!==f);kb=kb.filter(b=>b.f!==id);hv=[];let g;
   f.fl=null;if(!Z.length&&!G)g=geo(f.pos,f.uv);else{const fl=f.fl=[]; // sommets vus de face : u, v, saillie
-    f.pc=[];const S=bends(f);let P=tris(f);for(const c of new Set([...Z.flatMap(z=>[...cuts(z,0),...cutsX(z,0)]),...S]))P=P.flatMap(p=>clip(p,3,c));for(const c of new Set(Z.flatMap(z=>[...cuts(z,1),...cutsX(z,1)])))P=P.flatMap(p=>clip(p,4,c));
-    for(const z of Z)if(z.P&&z.w)for(const l of loops(z))l.forEach((a,i)=>{const b=l[(i+1)%l.length];if(Math.abs(a[0]-b[0])>.002&&Math.abs(a[1]-b[1])>.002)P=slit(P,a,b)});
+    f.pc=[];const S=bends(f);let P=tris(f);for(const c of S)P=P.flatMap(p=>clip(p,3,c));
+    // contours suivis : seuls les bords absents du mur le coupent
+    const ab=(a,b)=>[kpt(a),kpt(b)].sort().join('|'),B=new Set(Z.some(z=>z.P&&z.e)?P.flatMap(p=>p.map((a,i)=>ab(a.slice(3,5),p[(i+1)%p.length].slice(3,5)))):[]);
+    for(const z of Z)if(z.P&&z.e)for(const[a,b]of rim(z))if(!B.has(ab(a,b)))P=slit(P,a,b);
+    // une découpe ne touche que les morceaux de sa zone, et ceux d'une zone aux sommets déplacés ou inclinée sur une autre, dont la forme dépend des coupes
+    const box=z=>[[0,0,0,z.u0,z.v0],[0,0,0,z.u1,z.v1]],near=(z,p)=>{const b=bbox([p.map(a=>[a[3],a[4]])]);return b.u1>z.u0-.003&&b.u0<z.u1+.003&&b.v1>z.v0-.003&&b.v0<z.v1+.003},rough=Z.filter(z=>z.m||z.r?.length||z.t&&Z.some(x=>x!==z&&acts(x)&&near(z,box(x))));
+    for(const i of[0,1])for(const z of Z)for(const c of new Set([...z.P&&z.e?[]:cuts(z,i),...cutsX(z,i)]))P=clipIn(P,3+i,c,p=>near(z,p)||rough.some(x=>near(x,p)));
+    for(const z of Z)if(z.P&&z.w&&!z.e)for(const l of loops(z))l.forEach((a,i)=>{const b=l[(i+1)%l.length];if(Math.abs(a[0]-b[0])>.002&&Math.abs(a[1]-b[1])>.002)P=slit(P,a,b)});
     const ZO=Z.map(z=>[z,zoff(z)]),inn=(u,v)=>ZO.filter(([z])=>inZ(z,u,v)),X=f.line?[0,0,1]:[0,1,0],
       // les zones s'ajoutent dans l'ordre ; z.p ramène d'abord le point sur un plan, selon la normale N du mur
       sum=(L,a,N)=>L.reduce((s,[z,o])=>{const e=z.p?o(a[3],a[4],s[1],s[2]):o(a[3],a[4]);if(z.p){const c=dot3(z.p,N),T=f.line?[-N[1],N[0],0]:[1,0,0];if(Math.abs(c)>.3)s[0]+=(z.p[3]-dot3(z.p,[0,1,2].map(i=>a[i]+N[i]*s[0]+T[i]*(s[1]+e[3])+X[i]*(s[2]+e[4]))))/c}return s.map((n,i)=>n+e[i])},[0,0,0,0,0]),
@@ -468,11 +569,11 @@ function shape(id){const f=F[id],Z=relief().filter(z=>z.f===id);const G=!!st.geo
     for(const p of P){const cu=p.reduce((a,v)=>a+v[3],0)/p.length,cv=p.reduce((a,v)=>a+v[4],0)/p.length,L=inn(cu,cv),k=p[0][15]??seg(f,cu),N=nrm(f,k);
       const q=p.map(a=>{const d=sum(L,a,N);if(!d.some(Boolean)&&a.length<9)return a;let n=N,w=f.line?[-N[1],N[0],0]:[1,0,0];if(f.line&&!L.some(([z])=>z.p))for(const j of[k-1,k+1]){if(j<0||j>S.length-2)continue;const b=S[j>k?k+1:k];if(Math.abs(a[3]-b)<.004&&sum(inn(b+(j>k?.01:-.01),cv),a,nrm(f,j)).every((n,i)=>Math.abs(n-d[i])<1e-6)){const m=nrm(f,j),c=N[0]*m[0]+N[1]*m[1];if(c>-.5){n=[(N[0]+m[0])/(1+c),(N[1]+m[1])/(1+c),0];w=[-n[1],n[0],0]}}}const g=(o,h,s,t)=>[0,1,2].map(i=>a[o+i]+n[i]*h+w[i]*s+X[i]*t),B=a.length>8,mu=d[3]+(B?a[11]:0),mv=d[4]+(B?a[12]:0);return[...g(0,d[0],d[1],d[2]),a[3],a[4],(a[5]??a[3])+d[1],(a[6]??a[4])+d[2],(a[7]??0)+d[0],[...g(B?8:0,0,mu,mv),a[3],a[4],(a[13]??a[3])+mu,(a[14]??a[4])+mv,0]]});
       const c=mkc(f,p,q),own=Math.abs(q.reduce((s,a,i)=>{const b=q[(i+1)%q.length];return s+(a[5]??a[3])*(b[6]??b[4])-(b[5]??b[3])*(a[6]??a[4])},0))/2<.2*c.a; // face presque de profil : la texture reste attachée à la face
-      f.pc.push(c);for(let i=1;i<q.length-1;i++)out(own,q[0],q[i],q[i+1]);
+      f.pc.push(c);for(const t of trio(q,c))out(own,...t.map(i=>q[i]));
       p.forEach((a,i)=>{const j=(i+1)%p.length,ka=key(a),kb=key(p[j]);if(ka===kb)return;const s=ka>kb,k2=s?kb+'|'+ka:ka+'|'+kb,e=s?[q[j],q[i],p[j],a]:[q[i],q[j],a,p[j]];E.has(k2)?E.get(k2).push(e):E.set(k2,[e])})}
     const far=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])>.001;
     for(const l of E.values()){if(!l[1]&&deep(l[0][2],l[0][3]))continue;const[a,b]=l[0],[c,d]=l[1]||[a[8]||l[0][2],b[8]||l[0][3]]; // au bord du mur, le mur suit les sommets déplacés
-      if(far(a,c)||far(b,d))out(0,a,b,d,a,d,c)}
+      if(!far(a,c)&&!far(b,d))continue;const l2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;l2(a,d)<l2(b,c)?out(0,a,b,d,a,d,c):out(0,a,b,c,b,d,c)} // flanc coupé par sa plus courte diagonale
     g=geo(pos,uv);g.setAttribute('uv1',new THREE.Float32BufferAttribute(uv1,2))}
   f.msk=null;clearTimeout(f.ts);f.ts=setTimeout(()=>seen(id),300);
   f.mesh.geometry.dispose();f.mesh.geometry=g;const w=wires[M.facades.indexOf(f)];w.geometry.dispose();w.geometry=new THREE.EdgesGeometry(g,12);hi();draw()}
@@ -481,7 +582,7 @@ function zones(s){const L=relief().slice();if(zd?.z&&zd.k==='cut')L.push(zd.z);f
     const E=border(z),p=(z.x||z.r?outline(z).flat().filter(p=>!p.off).map(p=>vpos(z,p.a)||at(...p.a)):[...E.t,...E.b.reverse()].map(a=>at(...a))).map(s3);if(p.some(q=>!q))continue;
     el('path',{d:'M'+p.map(q=>q.map(n=>n.toFixed(1)).join(' ')).join('L')+'Z',fill:on?'rgba(255,90,54,.18)':'none',stroke:'#ff5a36','stroke-width':on?2.5:1.5,'stroke-dasharray':on?'none':'5 4','stroke-linejoin':'round'},s);
     const m=s3(c);if(on&&m){const t=el('text',{x:m[0],y:m[1],'text-anchor':'middle','font-size':14,'font-weight':650,fill:'#fff',stroke:'#1d242c','stroke-width':4,'paint-order':'stroke'},s);t.textContent=fmt(z.u1-z.u0)+' × '+fmt(z.v1-z.v0)+' m'+(z.d?' · '+(z.d>0?'+':'')+fmt(z.d)+' m':'')}}
-  if(tool==='tilt'&&zcur())sides(s,zcur());if(tool==='cut'&&!zd?.mv)frames().forEach((z,i)=>frame(s,z,i));if(tool==='vert'&&zcur()){zset().forEach(z=>verts(s,z));if(zd?.k==='frame'&&zd.mv){const[x0,y0,x1,y1]=zd.r,r=$('p3').getBoundingClientRect();el('rect',{x:x0-r.left,y:y0-r.top,width:x1-x0,height:y1-y0,fill:'#1677ff22',stroke:'#1677ff','stroke-width':1.5,'stroke-dasharray':'5 4','pointer-events':'none'},s)}}}
+  if(tool==='slice')return sliceDraw(s);if(tool==='tilt'&&zcur())sides(s,zcur());if(tool==='cut'&&!zd?.mv)frames().forEach((z,i)=>frame(s,z,i));if(tool==='vert'&&zcur()){zset().forEach(z=>verts(s,z));if(zd?.k==='frame'&&zd.mv){const[x0,y0,x1,y1]=zd.r,r=$('p3').getBoundingClientRect();el('rect',{x:x0-r.left,y:y0-r.top,width:x1-x0,height:y1-y0,fill:'#1677ff22',stroke:'#1677ff','stroke-width':1.5,'stroke-dasharray':'5 4','pointer-events':'none'},s)}}}
 /* Point réel d'une zone, dans le plan du morceau de mur le plus proche */
 function surf(z,u,v){const c=[(z.u0+z.u1)/2,(z.v0+z.v1)/2],iu=u+Math.sign(c[0]-u)*.02,iv=v+Math.sign(c[1]-v)*.02,P=faces(F[z.f]).filter(p=>p.a>.005&&inZ(z,...p.c));if(!P.length)return null;
   const p=P.find(p=>inP(p.uv,iu,iv,.01))||P.reduce((a,b)=>dist(b.c,[u,v])<dist(a.c,[u,v])?b:a);let m=0,T=null;for(let i=1;i<p.uv.length-1;i++){const[a,b,d]=[p.uv[0],p.uv[i],p.uv[i+1]],k=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);if(Math.abs(k)>Math.abs(m)){m=k;T=i}}if(!T)return null;
@@ -546,14 +647,14 @@ function nearUV(f,x){const T=new THREE.Triangle,y=new THREE.Vector3,w=new THREE.
 function split(q,[a,b]){const aa=a.dot(a),ab=a.dot(b),bb=b.dot(b),x=q.dot(a),y=q.dot(b),D=aa*bb-ab*ab;return[(x*bb-y*ab)/D,(y*aa-x*ab)/D]}
 function setTilt(z,t){const m=z.k?90:60;t=lim(Math.round(t*100)/100,-m,m);for(const x of kin(z))x.t=t;kin(z).forEach(x=>shape(x.f))}
 function setHinge(z,h){for(const x of kin(z))x.h=h;kin(z).forEach(x=>shape(x.f));commit();zform();over()}
-const TIP={'':$('tip3').textContent,tilt:'Cliquer un bord : le rendre fixe (charnière) · glisser le bord opposé ou la face : incliner · hors zone : tourner · Échap : quitter',cut:'Clic : sélectionner un plan · Ctrl+clic : ajouter · Alt+clic : retirer · Maj : une seule face · glisser : tracer un rectangle · poignées : ajuster · Ctrl+A / Ctrl+D : tout sélectionner / désélectionner · puis Pousser / tirer, Incliner ou Sommets',vert:'Glisser un sommet : il reste dans le plan · Maj + glisser : choisir au cadre (Ctrl + Maj : ajouter, clic : autre face) · Suppr : supprimer · Ctrl + clic sur une arête : nouveau sommet · Échap : quitter',push:'Glisser une zone découpée : la sortir ou l’enfoncer · hors zone : tourner · Échap : quitter'};
-function zform(){hi();const mg=canMerge();$('zmerge').hidden=!mg;if(tool==='cut'){const s=relief().length>0,on=ks.length>0||kf.length>0||!!zcur();$('zed').hidden=false;for(const e of $('zed').children)e.hidden=!{zmerge:mg,zsimp:s,zall:true,zdes:on}[e.id];return}$('zall').hidden=$('zdes').hidden=tool==='vert';$('zsimp').hidden=true;$('zapp').hidden=false;$('zdel').hidden=false;$('zflat').hidden=tool!=='vert';const ti=tool==='tilt',no=tool!=='push',z=edit(tool)&&zcur();$('zed').hidden=!z;if(!z)return;$('zdup').hidden=no||!!z.P;document.querySelectorAll('#zed .ti').forEach(e=>e.hidden=!ti);$('zzero').hidden=!no;const v={d:z.d,u:z.u0,v:z.v0,w:z.u1-z.u0,h:z.v1-z.v0};for(const k in v){const i=$('z-'+k);i.parentElement.hidden=no||!!z.P&&k!=='d';if(document.activeElement!==i)i.value=Math.round(v[k]*100)/100}
+const TIP={'':$('tip3').textContent,tilt:'Cliquer un bord : le rendre fixe (charnière) · glisser le bord opposé ou la face : incliner · hors zone : tourner · Échap : quitter',cut:'Clic : sélectionner un plan · Ctrl+clic : ajouter · Alt+clic : retirer · Maj : une seule face · glisser : tracer un rectangle · poignées : ajuster · Ctrl+A / Ctrl+D : tout sélectionner / désélectionner · puis Pousser / tirer, Incliner ou Sommets',vert:'Glisser un sommet : il reste dans le plan · Maj + glisser : choisir au cadre (Ctrl + Maj : ajouter, clic : autre face) · Suppr : supprimer · Ctrl + clic sur une arête : nouveau sommet · Échap : quitter',slice:'Glisser un trait, droit ou oblique : il coupe en deux les faces traversées, jusqu’à leurs bords · les extrémités s’accrochent aux coins · Maj : angle par pas de 15° · faces choisies avant : toutes coupées par le même plan · hors du modèle : tourner · Échap : quitter',push:'Glisser une zone découpée : la sortir ou l’enfoncer · hors zone : tourner · Échap : quitter'};
+function zform(){hi();const mg=canMerge();$('zmerge').hidden=!mg;if(tool==='cut'){const s=relief().length>0,on=ks.length>0||kf.length>0||!!zcur();$('zed').hidden=false;for(const e of $('zed').children)e.hidden=!{zmerge:mg,zungrp:ks.some(grpOf),zweld:ks.length>1,zsimp:s,zall:true,zdes:on}[e.id];return}$('zall').hidden=$('zdes').hidden=tool==='vert';$('zsimp').hidden=$('zungrp').hidden=$('zweld').hidden=true;$('zapp').hidden=false;$('zdel').hidden=false;$('zflat').hidden=tool!=='vert';const ti=tool==='tilt',no=tool!=='push',z=edit(tool)&&zcur();$('zed').hidden=!z;if(!z)return;$('zdup').hidden=no||!!z.P;document.querySelectorAll('#zed .ti').forEach(e=>e.hidden=!ti);$('zzero').hidden=!no;const v={d:z.d,u:z.u0,v:z.v0,w:z.u1-z.u0,h:z.v1-z.v0};for(const k in v){const i=$('z-'+k);i.parentElement.hidden=no||!!z.P&&k!=='d';if(document.activeElement!==i)i.value=Math.round(v[k]*100)/100}
   if(ti){$('z-b').value=hinge(z);const T={t:z.t||0,l:ratio(z)*arm(z).len};for(const k in T){const i=$('z-'+k);if(document.activeElement!==i)i.value=Math.round(T[k]*100)/100}}}
 /* Passage à « Sommets » : les zones déjà découpées de la sélection gardent chacune leurs sommets, le reste devient une zone */
 function grabV(){const S=new Set(ks),on=new Set,Z=[];
   for(const z of relief().filter(z=>!z.i&&inside(z,c=>S.has(c))).reverse()){const C=faces(F[z.f]).filter(c=>inZ(z,...c.c)),I=new Set(C);if(C.every(c=>on.has(c))||C.some(c=>coplan(c).some(x=>S.has(x)&&!I.has(x))))continue;C.forEach(c=>on.add(c));Z.push(z.id)}
   ks=ks.filter(c=>!on.has(c));if(ks.length){grab();Z.push(zs)}zs=Z[0];return Z.slice(1)}
-function setTool(t){let more=[];if(edit(t)&&tool==='cut'&&ks.length)t==='vert'?more=grabV():grab();ks=[];kf=[];kb=[];nz=null;vs.clear();zm=new Set(more);vfree=false;$('s3').classList.remove('ctrl');hv=[];hm=null;tool=t;zd=null;draw();document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t||'top'in b.dataset&&(t==='push'||t==='tilt')));$('seg').hidden=!['cut','push','tilt'].includes(t);$('c3').style.cursor=t==='cut'?'crosshair':'';$('tip3').textContent=TIP[t];zform();if(edit(t)&&!relief().length)say('Choisissez d’abord une face avec « Face »');over()}
+function setTool(t){let more=[];if(edit(t)&&tool==='cut'&&ks.length)t==='vert'?more=grabV():grab();if(t!=='slice'||tool!=='cut'){ks=[];kf=[];kb=[]}nz=null;vs.clear();zm=new Set(more);vfree=false;$('s3').classList.remove('ctrl');hv=[];hm=null;tool=t;zd=null;draw();document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tool===t||'top'in b.dataset&&(t==='push'||t==='tilt'||t==='slice')));$('seg').hidden=!['cut','slice','push','tilt'].includes(t);$('c3').style.cursor=t==='cut'||t==='slice'?'crosshair':'';$('tip3').textContent=TIP[t];zform();if(edit(t)&&!relief().length)say('Choisissez d’abord une face avec « Face »');over()}
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
 for(const k of['d','u','v','w','h']){on('z-'+k,'input',()=>{const z=zcur(),v=parseFloat($('z-'+k).value);if(!z||!Number.isFinite(v))return;if(k==='d')for(const x of kin(z))x.d=lim(v,-10,10);if(k==='u'){z.u1+=v-z.u0;z.u0=v}if(k==='v'){z.v1+=v-z.v0;z.v0=v}if(k==='w'&&v>=.1)z.u1=z.u0+v;if(k==='h'&&v>=.1)z.v1=z.v0+v;kin(z).forEach(x=>shape(x.f));over()});on('z-'+k,'change',()=>{commit();zform()})}
 on('z-t','input',()=>{const z=zcur(),v=parseFloat($('z-t').value);if(!z||!Number.isFinite(v))return;setTilt(z,v);zform();over()});
@@ -563,7 +664,7 @@ for(const k of['t','l'])on('z-'+k,'change',()=>{commit();$('z-'+k).blur();zform(
 on('z-b','change',()=>{const z=zcur();if(z)setHinge(z,$('z-b').value)});
 $('zzero').onclick=()=>{const z=zcur();if(!z)return;if(tool==='vert'){vs.clear();for(const x of kin(z)){for(const k of['m','p','x','r'])delete x[k];shape(x.f)}}else{for(const x of kin(z))delete x.k;setTilt(z,0)}commit();zform();over()};
 function zdel(){const z=zcur();if(!z)return;const K=kin(z);st.relief=relief().filter(x=>!K.includes(x));for(const x of relief())if(K.some(z=>z.id===x.i))delete x.i;zs=null;commit();K.forEach(x=>shape(x.f));zform();over()}
-$('zdel').onclick=zdel;$('zflat').onclick=level;$('zmerge').onclick=merge;$('zsimp').onclick=simplify;$('zapp').onclick=apply;$('zall').onclick=selAll;$('zdes').onclick=selNone;
+$('zdel').onclick=zdel;$('zflat').onclick=level;$('zmerge').onclick=merge;$('zungrp').onclick=ungroup;$('zweld').onclick=weld;$('zsimp').onclick=simplify;$('zapp').onclick=apply;$('zall').onclick=selAll;$('zdes').onclick=selNone;
 /* Tout sélectionner : en mode Sommets, ceux des faces affichées, ou de toutes les zones sans face choisie ; sinon toutes les faces */
 function selAll(){if(tool==='vert'){if(!zcur()){const Z=relief().filter(z=>!z.i);if(!Z.length)return say('Choisissez d’abord une face avec « Face »');zs=Z[0].id;zm=new Set(Z.slice(1).map(z=>z.id));vfree=true;zform()}
   vs=new Set(zset().flatMap(z=>outline(z).flat().filter(p=>!p.off).map(p=>z.id+'|'+p.k)));draw();over();return say(vs.size+' sommets choisis')}
@@ -605,10 +706,11 @@ function vhit(){if(Math.abs(rc.ray.direction.dot(zd.pn))<.05)return null;return 
 /* Début d'une inclinaison : le point saisi suit le curseur le long de la normale du mur */
 function lean(e,z,p,u,v){const n=OUT(z),a=arm(z),front=1-n.dot(rc.ray.direction)**2<.08;zd={k:'tilt',z,n,p,front,s:front?0:axis(p,n),y:e.clientY,t0:z.k?Math.sin(z.t*RAD||0)*z.k:Math.tan((z.t||0)*RAD),l:Math.max(a.at(u,v),a.len*.25,.05),id:e.pointerId};$('p3').setPointerCapture(e.pointerId);zform();over()}
 $('p3').addEventListener('pointerdown',e=>{if(!tool||e.target!==$('c3')||e.button||!e.isPrimary)return;const h=zhit(e);if(!h)return;const f=F[h.object.userData.f],[u,v]=uv0(h),n=Y(...nrm(f,seg(f,u))),p=h.point.clone();
-  if(tool==='cut')zd={k:'cut',f,n:h.face.normal.clone(),p,o:[u,v],a:zsnap(f,u,v),xy:[e.clientX,e.clientY]};
+  if(tool==='slice'){const c=under(e);if(!c)return;const set=ks.some(k=>k.f===c.f&&inP(k.uv,u,v)),T=set?ks.slice():target(e),C=corners(T),q=snapC(e,C.filter(p=>off3(c,M3(p))<.02))||p;zd={k:'slice',c,set,T,T0:T,C,p:q,pn:Y(...c.n),xy:[e.clientX,e.clientY]};hv=[];ks=T;hi()}
+  else if(tool==='cut')zd={k:'cut',f,n:h.face.normal.clone(),p,o:[u,v],a:zsnap(f,u,v),xy:[e.clientX,e.clientY]};
   else{const z=relief().slice().reverse().find(z=>z.f===f.id&&!z.i&&inZ(z,u,v,.01));if(!z)return;zs=z.id;if(tool==='vert'){vs.clear();zm.clear(),vfree=false;zform();return over()}if(tool==='tilt'){e.stopPropagation();return lean(e,z,p,u,v)}const front=1-n.dot(rc.ray.direction)**2<.08;zd={k:'push',z,n,p,d:z.d,front,s:front?0:axis(p,n),y:e.clientY}}
   zd.id=e.pointerId;e.stopPropagation();$('p3').setPointerCapture(e.pointerId);zform();over()},true);
-$('p3').addEventListener('pointermove',e=>{if(!zd||e.pointerId!==zd.id)return;if(zd.k==='frame')return vframe(e);const h=zhit(e);
+$('p3').addEventListener('pointermove',e=>{if(!zd||e.pointerId!==zd.id)return;if(zd.k==='frame')return vframe(e);const h=zhit(e);if(zd.k==='slice')return sliceMove(e,h);
   if(zd.k==='vert'){if(!zd.mv&&dist(zd.xy,[e.clientX,e.clientY])<4)return;zd.mv=1;const q=vhit();if(!q)return;q.sub(zd.s);for(const{z,j,o,e}of zd.L){const m=split(q,e);z.m={...z.m,[j]:[...m.map((n,i)=>Math.round((o[i]+n)*100)/100),...o.slice(2)]}}
     new Set(zd.L.map(l=>l.z.f)).forEach(shape);over();return}
   if(zd.k==='tilt'){const s=zd.front?(zd.y-e.clientY)*.02:axis(zd.p,zd.n)-zd.s;if(!Number.isFinite(s))return;const m=zd.t0+s/zd.l,k=zd.z.k;setTilt(zd.z,Math.round((k?Math.asin(lim(m/k,-1,1)):Math.atan(m))/RAD*10)/10);zform();over();return}
@@ -618,8 +720,8 @@ $('p3').addEventListener('pointermove',e=>{if(!zd||e.pointerId!==zd.id)return;if
   const f=zd.f;let q;if(h&&h.object===f.mesh)q=uv0(h);else{const x=new THREE.Vector3;pl.setFromNormalAndCoplanarPoint(zd.n,zd.p);if(!rc.ray.intersectPlane(pl,x))return;q=nearUV(f,x)}
   if(zd.k==='box')return fit(zd.z,zd.g,...q);
   const a=zd.a,b=zsnap(f,...q);zd.z={f:f.id,u0:Math.min(a[0],b[0]),v0:Math.min(a[1],b[1]),u1:Math.max(a[0],b[0]),v1:Math.max(a[1],b[1]),d:0};over()});
-for(const ev of['pointerup','pointercancel'])$('p3').addEventListener(ev,e=>{if(!zd||e.pointerId!==zd.id)return;if(zd.k==='frame')return vframed();if(zd.k==='vert'&&!zd.mv)vs=new Set([zd.v]);const{k,z,mv}=zd;zd=null;if(edit(k)||k==='box'&&!z.all)commit();else if(k==='box');else if(!mv){if(ev==='pointerup')choose(e)}else if(ev==='pointerup'&&z&&z.u1-z.u0>=.1&&z.v1-z.v0>=.1){trim(z);z.id=uid();const old=relief().find(x=>x.id===nz);st.relief=[...relief().filter(x=>x!==old),z];zs=nz=z.id;ks=[];kf=[];kb=[];commit();if(old&&old.f!==z.f)shape(old.f);shape(z.f);zform();say('Face tracée : à ajuster')}over()});
-$('p3').addEventListener('pointermove',e=>{if(tool!=='cut'||zd||e.buttons||e.pointerType==='touch')return;if(e.target===$('c3'))aim(e);else if(hv.length){hv=[];hm=null;hi();draw()}});
+for(const ev of['pointerup','pointercancel'])$('p3').addEventListener(ev,e=>{if(!zd||e.pointerId!==zd.id)return;if(zd.k==='frame')return vframed();if(zd.k==='slice'){const{T,cut}=zd;zd=null;if(ev==='pointerup'&&cut)return slice(T,cut);ks=[];kf=[];kb=[];hi();draw();return over()}if(zd.k==='vert'&&!zd.mv)vs=new Set([zd.v]);const{k,z,mv}=zd;zd=null;if(edit(k)||k==='box'&&!z.all)commit();else if(k==='box');else if(!mv){if(ev==='pointerup')choose(e)}else if(ev==='pointerup'&&z&&z.u1-z.u0>=.1&&z.v1-z.v0>=.1){trim(z);z.id=uid();const old=relief().find(x=>x.id===nz);st.relief=[...relief().filter(x=>x!==old),z];zs=nz=z.id;ks=[];kf=[];kb=[];commit();if(old&&old.f!==z.f)shape(old.f);shape(z.f);zform();say('Face tracée : à ajuster')}over()});
+$('p3').addEventListener('pointermove',e=>{if(tool!=='cut'&&tool!=='slice'||zd||e.buttons||e.pointerType==='touch')return;if(e.target===$('c3'))aim(e);else if(hv.length){hv=[];hm=null;hi();draw()}});
 $('p3').addEventListener('pointerleave',()=>{hm=null;if(hv.length){hv=[];hi();draw()}});
 for(const ev of['keydown','keyup'])addEventListener(ev,e=>{if(tool!=='cut')return;if(e.key==='Alt')e.preventDefault();if(e.key==='Shift'&&hm&&!zd)aim({...hm,shiftKey:ev==='keydown'})});
 const pt2=new Map;let pd=null,mv=0;$('c2').addEventListener('pointerdown',e=>{pt2.set(e.pointerId,[e.clientX,e.clientY]);$('c2').setPointerCapture(e.pointerId);mv=0;pd=null});

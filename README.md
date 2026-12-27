@@ -30,12 +30,14 @@ L'icône personne, en haut à droite, demande l'e-mail de l'administrateur. Si c
 
 - **3D** : navigation, sélection, déplacement, taille, rotation et perspective des textures
 - **Face** : sélectionner une face ou tracer un rectangle, puis l'ajuster avec les poignées de coins et d'arêtes ; **Tout sélectionner** (Ctrl + A) prend toutes les faces, **Tout désélectionner** (Ctrl + D) vide la sélection sans rien supprimer
+  - **Couper** : glisser un trait, droit ou oblique ; il sépare en deux les faces qu'il traverse, jusqu'à leurs bords, ou toutes les faces choisies avant de prendre l'outil. Les extrémités s'accrochent aux coins, Maj limite l'angle à des pas de 15°. Chaque côté devient un groupe, à choisir puis pousser, incliner, etc. ; **Dégrouper** l'annule
   - **Pousser / tirer** : décaler la face choisie
   - **Incliner** : pencher une zone découpée autour d'un de ses 4 bords (charnière) et régler sa longueur
   - **Appliquer** (Pousser / tirer, Incliner et Sommets) : inscrire la forme obtenue dans la façade ; le décalage, l'angle et les sommets repartent de 0, et les cadres, contours et sommets suivent ensuite les bords de la nouvelle forme
 - **Sommets** : glisser les coins d'une zone découpée, qui restent dans le plan de la face ; Maj + glisser choisit plusieurs sommets au cadre (Ctrl + Maj pour ajouter), sur la face choisie ou, sans face choisie, sur toutes celles qui sont visibles, qui se déplacent ensemble ; si une ou plusieurs faces sont sélectionnées avant de passer à Sommets, seuls leurs sommets servent ; Ctrl + A choisit tous les sommets, Ctrl + D aucun ; Suppr les supprime, Ctrl + clic sur une arête en ajoute un ; Ctrl + Maj + clic montre aussi les sommets d'une autre face ; **Aligner** place les sommets choisis sur un même plan, dans la direction où ils varient le moins (profondeur, largeur ou hauteur) et là où se trouvent la plupart d'entre eux, ou sans sommet choisi toute la face sur le plan de sa plus grande surface
 - **Simplifier** (outil Face) : enlever les zones sans effet et réunir celles qui se superposent ou se touchent sur un même plan, sans changer la forme (à 1 cm près) ; toute la maquette, ou seulement les faces choisies
-- **Fusionner** : réunir en une seule les faces choisies avec Ctrl + clic, ou les zones que la face recouvre
+- **Grouper / Dégrouper** (outil Face) : choisir et modifier d'un bloc les faces choisies avec Ctrl + clic, sans changer leur découpage, puis les rendre de nouveau indépendantes. Maj + clic choisit une seule face dans un groupe
+- **Fusionner** : grouper les faces choisies et refaire la façade avec le moins de faces et de sommets possible. La forme (à 1 cm près) et les textures sont conservées : seules les faces d'un même plan se réunissent
 - **3D/Texture** : choisir la zone de la photo à redresser
 - **Élévation cotée** : planche à l'échelle du modèle transformé vu de face (zones décalées, inclinées, étirées), niveaux, cotes libres, PDF
 - **Exports** : GLB texturé, texture en PNG, projet complet en ZIP (réimportable)
@@ -62,7 +64,7 @@ Contenu de l'état :
 |---|---|
 | `decals` | Textures, du fond vers l'avant : `src` (4 coins dans la photo, en pixels), `dst` (4 coins sur la façade, en mètres), façade, photo, rendu |
 | `photos` | Photos importées : `id`, `name`, `asset` (nom du fichier dans `photos/`) |
-| `relief` | Zones découpées : décalage `d` (m), inclinaison `t` (degrés), charnière `h` (`b`, `t`, `l`, `r`), étirement `k` (longueur penchée / longueur d'origine) et sommets déplacés `m` (`{ clé : [du, dv] }`, plus `dn` selon la normale une fois aplatis, en mètres), ajoutés `x` (`[arête, position]`, clés `x0`, `x1`…) et supprimés `r` (clés), plan d'aplatissement `p` (normale et distance), zone `i` qui l'a absorbée, `b` = 1 si la forme a été appliquée |
+| `relief` | Zones découpées : décalage `d` (m), inclinaison `t` (degrés), charnière `h` (`b`, `t`, `l`, `r`), étirement `k` (longueur penchée / longueur d'origine) et sommets déplacés `m` (`{ clé : [du, dv] }`, plus `dn` selon la normale une fois aplatis, en mètres), ajoutés `x` (`[arête, position]`, clés `x0`, `x1`…) et supprimés `r` (clés), plan d'aplatissement `p` (normale et distance), zone `i` qui l'a absorbée, `b` = 1 si la forme a été appliquée, groupe `gr` = 1 et `g` (identifiant commun aux zones liées), `P` contour en polygones, `e` = 1 si le mur n'est coupé que le long de ce contour |
 | `geo` | Forme appliquée d'une façade, à la place de celle de `default.json` : polygones de sommets (format décrit dans `app.js`, fonction `tris`) |
 | `cotes`, `coteOpt` | Niveaux, repères, cotes libres et cartouche |
 | `names` | Noms donnés aux photos de départ |
@@ -97,4 +99,5 @@ L'icône personne bascule alors directement entre visiteur et administrateur, sa
 ## Précautions
 
 - Une partie des photos vient de Google Maps, dont les conditions restreignent la réutilisation. Les remplacer par des photos personnelles avant tout dépôt officiel.
+- Les flancs créés par un pousser / tirer font partie du modèle et des exports, mais ne se choisissent pas : seules les faces vues depuis la rue ou d'en haut sont modifiables.
 - Les hauteurs d'étage marquées « ~ » sont estimées sur photo, à vérifier sur place.
