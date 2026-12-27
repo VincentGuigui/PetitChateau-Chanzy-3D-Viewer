@@ -1,5 +1,5 @@
 # À chaque commit sur main : copie l'application en production, sans les données (db, modele, photos, textures).
-name: Déploiement
+name: Deploy to production
 
 on:
   push:
@@ -20,7 +20,7 @@ permissions:
 concurrency: production
 
 jobs:
-  deployer:
+  deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

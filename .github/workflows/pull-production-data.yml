@@ -1,6 +1,6 @@
 # À la main : ramène les données de production (db, modele, photos, textures) dans main.
 # Le déploiement ne repart pas : un commit fait avec GITHUB_TOKEN ne lance aucun workflow, et ces dossiers y sont ignorés.
-name: Récupération des données
+name: Pull production data
 
 on: workflow_dispatch
 
@@ -10,7 +10,7 @@ permissions:
 concurrency: production
 
 jobs:
-  recuperer:
+  pull-data:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

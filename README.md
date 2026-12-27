@@ -88,8 +88,8 @@ Adresse prévue : <https://app.guigui.fr/PetitChateau-Chanzy-3D-Viewer/>
 
 | Workflow | Déclenchement | Effet |
 |---|---|---|
-| **Déploiement** | chaque commit sur `main` qui touche l'application | copie l'application en production par FTP, sans `db/`, `modele/`, `photos/` ni `textures/` |
-| **Récupération des données** | à la main : onglet *Actions*, *Run workflow* | copie `db/`, `modele/`, `photos/` et `textures/` de la production dans `main`, sans relancer le déploiement |
+| **Deploy to production** (`deploy.yml`) | chaque commit sur `main` qui touche l'application | copie l'application en production par FTP, sans `db/`, `modele/`, `photos/` ni `textures/` |
+| **Pull production data** (`pull-production-data.yml`) | à la main : onglet *Actions*, *Run workflow* | copie `db/`, `modele/`, `photos/` et `textures/` de la production dans `main`, sans relancer le déploiement |
 
 - Secrets du dépôt : `FTP_HOST`, `FTP_USER`, `FTP_PASS`. En SFTP, écrire `FTP_HOST` sous la forme `sftp://serveur`. La connexion FTP doit arriver directement dans le dossier du site.
 - Aucun des deux ne supprime de fichier : un fichier retiré d'un côté reste de l'autre.
