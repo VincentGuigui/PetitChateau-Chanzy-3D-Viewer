@@ -6,7 +6,8 @@ set -euo pipefail
 export LFTP_PASSWORD
 
 ftp() { # commandes lftp, depuis le dossier du site ; la première erreur arrête tout
-  lftp --norc -c "set cmd:fail-exit yes; set net:max-retries 3; set net:timeout 30; set xfer:use-temp-file yes; set xfer:temp-file-name .en-cours.*
+  # auto-confirm : en SFTP, la clé du serveur est acceptée sans vérification
+  lftp --norc -c "set cmd:fail-exit yes; set net:max-retries 3; set net:timeout 30; set sftp:auto-confirm yes; set xfer:use-temp-file yes; set xfer:temp-file-name .en-cours.*
 open --env-password -u \"$FTP_USER\" \"$FTP_HOST\"
 $1"
 }
