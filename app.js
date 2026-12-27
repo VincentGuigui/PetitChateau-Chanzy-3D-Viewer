@@ -81,10 +81,10 @@ function flat(d,max=1600){const ph=PH[d.photo];let[w,h]=d.tile||size(d.dst);cons
 
 /* Historique et enregistrement */
 const snap=()=>JSON.stringify(st);let last='';
-function commit(){const n=snap();if(n===last)return;und.push(last);if(und.length>80)und.shift();red=[];last=n;hist();try{localStorage.setItem(KEY,JSON.stringify({t:Date.now(),st:n}))}catch{}say(last===saved?'Prêt':'Modifications non enregistrées')}
+function commit(){const n=snap();if(n===last)return;und.push(last);if(und.length>80)und.shift();red=[];last=n;hist();try{localStorage.setItem(KEY,JSON.stringify({t:Date.now(),st:n}))}catch{}say(last===saved?'':'Modifications non enregistrées')}
 /* Le bouton Enregistrer ressort tant que l'état affiché diffère de l'état enregistré */
 function hist(){const w=last!==saved;$('save').classList.toggle('wait',w);$('save').title=w?'Modifications en attente (Ctrl+S)':'Tout est enregistré';$('undo').disabled=!und.length;$('redo').disabled=!red.length}
-function go(a,b){if(!a.length)return;b.push(last);last=a.pop();st=JSON.parse(last);if(!cur())sel=null;hist();all();try{localStorage.setItem(KEY,JSON.stringify({t:Date.now(),st:last}))}catch{}say(last===saved?'Prêt':'Modifications non enregistrées')}
+function go(a,b){if(!a.length)return;b.push(last);last=a.pop();st=JSON.parse(last);if(!cur())sel=null;hist();all();try{localStorage.setItem(KEY,JSON.stringify({t:Date.now(),st:last}))}catch{}say(last===saved?'':'Modifications non enregistrées')}
 $('undo').onclick=()=>go(und,red);$('redo').onclick=()=>go(red,und);
 const all=()=>{for(const f in F){shape(f);bake(f)}zform();names();list();form();C.form();C.refresh()};
 $('save').onclick=async()=>{if(!admin)return;const t=Date.now(),s=snap();$('save').disabled=true;try{await post('save',{json:s,t});saved=s;hist();say('Enregistré à '+new Date(t).toLocaleTimeString('fr',{hour:'2-digit',minute:'2-digit'}));}
@@ -675,7 +675,7 @@ async function start(){
   await extras(s.photos);st=s;last=snap();saved=sv?sv.json:src?'':last;opts();let i=0;
   for(const d of st.decals){layer(d);$('lt').textContent='Redressement des textures…';$('lp').value=.6+.4*++i/st.decals.length;await new Promise(r=>setTimeout(r))}
   modern();last=snap();all();hist();rs();look('angle');cam.position.set(11,15,64);ctl.target.set(3,8.5,8);if(cam.aspect<1)cam.position.set(30,24,100);ctl.update();$('load').hidden=true;
-  say(src==='s'?(admin?'État enregistré rechargé':'Prêt'):src?'Brouillon rechargé, non enregistré':'Prêt');$('snote').textContent='« Enregistrer » publie l’état pour tous les visiteurs. Un brouillon est aussi gardé dans ce navigateur.';
+  say(src==='s'?(admin?'État enregistré rechargé':''):src?'Brouillon rechargé, non enregistré':'');$('snote').textContent='« Enregistrer » publie l’état pour tous les visiteurs. Un brouillon est aussi gardé dans ce navigateur.';
   window.__ready=true}
 window.__dbg={solid,alike,valid,project,load,PH,C,cam,ctl,F,glb,get st(){return st},pick,look,draw,cur,setPane};
 start();
