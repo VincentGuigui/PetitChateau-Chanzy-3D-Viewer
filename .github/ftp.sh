@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
 # Échanges FTP avec la production : ftp.sh deployer | recuperer
-# Variables : FTP_HOST, FTP_USER, LFTP_PASSWORD et, si la connexion n'arrive pas dans le dossier du site, FTP_DIR.
+# Variables : FTP_HOST, FTP_USER, LFTP_PASSWORD. La connexion doit arriver directement dans le dossier du site.
 set -euo pipefail
 : "${FTP_HOST:?secret FTP_HOST absent}" "${FTP_USER:?secret FTP_USER absent}" "${LFTP_PASSWORD:?secret FTP_PASS absent}"
 export LFTP_PASSWORD
-DIR=${FTP_DIR:-.}
 
 ftp() { # commandes lftp, depuis le dossier du site ; la première erreur arrête tout
   lftp --norc -c "set cmd:fail-exit yes; set net:max-retries 3; set net:timeout 30; set xfer:use-temp-file yes; set xfer:temp-file-name .en-cours.*
 open --env-password -u \"$FTP_USER\" \"$FTP_HOST\"
-cd \"$DIR\"
 $1"
 }
 
 # Ne rien écrire ni lire hors du dossier du site
+if ! ftp 'cls -1' >/dev/null; then
+  echo "::error::Connexion FTP impossible (cause ci-dessus). Vérifier les secrets FTP_HOST, FTP_USER et FTP_PASS."
+  exit 1
+fi
 if ! ftp 'cls -1 api.php app.js' >/dev/null; then
-  echo "::error::Site introuvable dans « $DIR » (ou connexion refusée, voir ci-dessus). Indiquer son dossier dans la variable de dépôt FTP_DIR."
+  echo "::error::La connexion FTP n'arrive pas dans le dossier du site : api.php et app.js n'y sont pas."
   exit 1
 fi
 

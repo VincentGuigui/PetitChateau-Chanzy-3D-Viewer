@@ -22,7 +22,6 @@ jobs:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
           LFTP_PASSWORD: ${{ secrets.FTP_PASS }}
-          FTP_DIR: ${{ vars.FTP_DIR }}
         run: .github/ftp.sh recuperer
       - name: Enregistrer dans git
         run: |

@@ -91,7 +91,7 @@ Adresse prévue : <https://app.guigui.fr/PetitChateau-Chanzy-3D-Viewer/>
 | **Déploiement** | chaque commit sur `main` qui touche l'application | copie l'application en production par FTP, sans `db/`, `modele/`, `photos/` ni `textures/` |
 | **Récupération des données** | à la main : onglet *Actions*, *Run workflow* | copie `db/`, `modele/`, `photos/` et `textures/` de la production dans `main`, sans relancer le déploiement |
 
-- Secrets du dépôt : `FTP_HOST`, `FTP_USER`, `FTP_PASS`. Si la connexion FTP n'arrive pas dans le dossier du site, indiquer ce dossier dans la variable de dépôt `FTP_DIR` (*Settings*, *Secrets and variables*, *Actions*, *Variables*).
+- Secrets du dépôt : `FTP_HOST`, `FTP_USER`, `FTP_PASS`. La connexion FTP doit arriver directement dans le dossier du site.
 - Aucun des deux ne supprime de fichier : un fichier retiré d'un côté reste de l'autre.
 - Une modification de `db/default.json` dans git n'est pas déployée : la copier à la main. La récupération la remplace par la version de production.
 - `private/` (sessions, liens de connexion) n'est jamais récupéré.
